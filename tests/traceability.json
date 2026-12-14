@@ -1,0 +1,938 @@
+{
+  "FR-AUD-001": {
+    "phase": 3,
+    "screensAndCases": "S21–22 / UX-09,19",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-14", "TDD:E2E-11"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-AUD-002": {
+    "phase": 3,
+    "screensAndCases": "S21–22 / UX-09,19",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-14", "TDD:E2E-11"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-AUD-003": {
+    "phase": 3,
+    "screensAndCases": "S21–22 / UX-09,19",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-14", "TDD:E2E-11"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-AUD-004": {
+    "phase": 3,
+    "screensAndCases": "S21–22 / UX-09,19",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-14", "TDD:E2E-11"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-AUTH-001": {
+    "phase": 1,
+    "screensAndCases": "S01, S27 / UX-01,02",
+    "tests": [
+      "tests/e2e/family.spec.ts",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-01", "PRD:E2E-02", "TDD:E2E-01", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-AUTH-002": {
+    "phase": 1,
+    "screensAndCases": "S01, S27 / UX-01,02",
+    "tests": [
+      "tests/e2e/family.spec.ts",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-01", "PRD:E2E-02", "TDD:E2E-01", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-AUTH-003": {
+    "phase": 1,
+    "screensAndCases": "S01, S27 / UX-01,02",
+    "tests": [
+      "tests/e2e/family.spec.ts",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-01", "PRD:E2E-02", "TDD:E2E-01", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-AUTH-004": {
+    "phase": 1,
+    "screensAndCases": "S01, S27 / UX-01,02",
+    "tests": [
+      "tests/e2e/family.spec.ts",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-01", "PRD:E2E-02", "TDD:E2E-01", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-AUTH-005": {
+    "phase": 1,
+    "screensAndCases": "S01, S27 / UX-01,02",
+    "tests": [
+      "tests/e2e/family.spec.ts",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-01", "PRD:E2E-02", "TDD:E2E-01", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-AUTH-006": {
+    "phase": 1,
+    "screensAndCases": "S01, S27 / UX-01,02",
+    "tests": [
+      "tests/e2e/family.spec.ts",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-01", "PRD:E2E-02", "TDD:E2E-01", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DATA-001": {
+    "phase": 4,
+    "screensAndCases": "S18–20 / UX-20–22",
+    "tests": [
+      "tests/component/transfer.test.tsx",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-12", "TDD:E2E-13"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DATA-002": {
+    "phase": 4,
+    "screensAndCases": "S18–20 / UX-20–22",
+    "tests": [
+      "tests/component/transfer.test.tsx",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-12", "TDD:E2E-13"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DATA-003": {
+    "phase": 4,
+    "screensAndCases": "S18–20 / UX-20–22",
+    "tests": [
+      "tests/component/transfer.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/transfer.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-13", "TDD:E2E-14"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DATA-004": {
+    "phase": 4,
+    "screensAndCases": "S18–20 / UX-20–22",
+    "tests": [
+      "tests/component/transfer.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/transfer.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-13", "TDD:E2E-14"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DATA-005": {
+    "phase": 4,
+    "screensAndCases": "S18–20 / UX-20–22",
+    "tests": [
+      "tests/component/transfer.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/transfer.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-13", "TDD:E2E-14"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DATA-006": {
+    "phase": 4,
+    "screensAndCases": "S18–20 / UX-20–22",
+    "tests": [
+      "tests/component/transfer.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/transfer.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-13", "TDD:E2E-14"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DATA-007": {
+    "phase": 4,
+    "screensAndCases": "S18–20 / UX-20–22",
+    "tests": [
+      "tests/component/transfer.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/transfer.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-13", "TDD:E2E-14"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DATA-008": {
+    "phase": 4,
+    "screensAndCases": "S18–20 / UX-20–22",
+    "tests": [
+      "tests/component/transfer.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/transfer.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-13", "TDD:E2E-14"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DEMO-001": {
+    "phase": 4,
+    "screensAndCases": "S26 / UX-24",
+    "tests": ["tests/component/transfer.test.tsx", "tests/e2e/demo.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-03", "TDD:E2E-16"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DEMO-002": {
+    "phase": 4,
+    "screensAndCases": "S26 / UX-24",
+    "tests": ["tests/component/transfer.test.tsx", "tests/e2e/demo.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-03", "TDD:E2E-16"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-DEMO-003": {
+    "phase": 4,
+    "screensAndCases": "S26 / UX-24",
+    "tests": ["tests/component/transfer.test.tsx", "tests/e2e/demo.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-03", "TDD:E2E-16"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-EVT-001": {
+    "phase": 3,
+    "screensAndCases": "S02, S05, S09, S16 / UX-18",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-11", "TDD:E2E-10"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-EVT-002": {
+    "phase": 3,
+    "screensAndCases": "S02, S05, S09, S16 / UX-18",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-11", "TDD:E2E-10"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-EVT-003": {
+    "phase": 3,
+    "screensAndCases": "S02, S05, S09, S16 / UX-18",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-11", "TDD:E2E-10"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-EVT-004": {
+    "phase": 3,
+    "screensAndCases": "S02, S05, S09, S16 / UX-18",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-11", "TDD:E2E-10"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-KIN-001": {
+    "phase": 2,
+    "screensAndCases": "S03, S06, S14 / UX-11–14",
+    "tests": ["tests/e2e/family.spec.ts", "tests/unit/kinship.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-07", "TDD:E2E-07"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-KIN-002": {
+    "phase": 2,
+    "screensAndCases": "S03, S06, S14 / UX-11–14",
+    "tests": ["tests/e2e/family.spec.ts", "tests/unit/kinship.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-07", "TDD:E2E-07"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-KIN-003": {
+    "phase": 2,
+    "screensAndCases": "S03, S06, S14 / UX-11–14",
+    "tests": ["tests/e2e/family.spec.ts", "tests/unit/kinship.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-07", "TDD:E2E-07"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-KIN-004": {
+    "phase": 2,
+    "screensAndCases": "S03, S06, S14 / UX-11–14",
+    "tests": ["tests/e2e/family.spec.ts", "tests/unit/kinship.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-07", "TDD:E2E-07"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-KIN-005": {
+    "phase": 2,
+    "screensAndCases": "S03, S06, S14 / UX-11–14",
+    "tests": ["tests/e2e/family.spec.ts", "tests/unit/kinship.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-07", "TDD:E2E-07"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-KIN-006": {
+    "phase": 2,
+    "screensAndCases": "S03, S06, S14 / UX-11–14",
+    "tests": ["tests/e2e/family.spec.ts", "tests/unit/kinship.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-07", "TDD:E2E-07"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-KIN-007": {
+    "phase": 3,
+    "screensAndCases": "S03, S06, S14 / UX-11–14",
+    "tests": ["tests/component/memory.test.tsx"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-08", "TDD:E2E-08"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-KIN-008": {
+    "phase": 2,
+    "screensAndCases": "S03, S06, S14 / UX-11–14",
+    "tests": ["tests/e2e/family.spec.ts", "tests/unit/kinship.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-07", "TDD:E2E-07"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-MED-001": {
+    "phase": 3,
+    "screensAndCases": "S05, S15 / UX-16,17",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-10", "TDD:E2E-09"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-MED-002": {
+    "phase": 3,
+    "screensAndCases": "S05, S15 / UX-16,17",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-10", "TDD:E2E-09"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-MED-003": {
+    "phase": 3,
+    "screensAndCases": "S05, S15 / UX-16,17",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-10", "TDD:E2E-09"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-MED-004": {
+    "phase": 3,
+    "screensAndCases": "S05, S15 / UX-16,17",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-10", "TDD:E2E-09"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-MED-005": {
+    "phase": 3,
+    "screensAndCases": "S05, S15 / UX-16,17",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-10", "TDD:E2E-09"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PER-001": {
+    "phase": 2,
+    "screensAndCases": "S04–05, S12 / UX-08–10",
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/integration/graph.test.ts",
+      "tests/unit/date.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PER-002": {
+    "phase": 2,
+    "screensAndCases": "S04–05, S12 / UX-08–10",
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/integration/graph.test.ts",
+      "tests/unit/date.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PER-003": {
+    "phase": 2,
+    "screensAndCases": "S04–05, S12 / UX-08–10",
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/unit/date.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PER-004": {
+    "phase": 2,
+    "screensAndCases": "S04–05, S12 / UX-08–10",
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/integration/graph.test.ts",
+      "tests/unit/date.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PER-005": {
+    "phase": 2,
+    "screensAndCases": "S04–05, S12 / UX-08–10",
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/integration/graph.test.ts",
+      "tests/unit/date.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PER-006": {
+    "phase": 2,
+    "screensAndCases": "S04–05, S12 / UX-08–10",
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/integration/graph.test.ts",
+      "tests/unit/date.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PRIV-001": {
+    "phase": 1,
+    "screensAndCases": "所有授权页面 / UX-02,15,27",
+    "tests": [
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-02", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PRIV-002": {
+    "phase": 1,
+    "screensAndCases": "所有授权页面 / UX-02,15,27",
+    "tests": [
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-02", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PRIV-003": {
+    "phase": 1,
+    "screensAndCases": "所有授权页面 / UX-02,15,27",
+    "tests": [
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-02", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-REL-001": {
+    "phase": 2,
+    "screensAndCases": "S03, S13 / UX-05,08,09,12",
+    "tests": [
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "PRD:E2E-05", "TDD:E2E-05", "TDD:E2E-15"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-REL-002": {
+    "phase": 2,
+    "screensAndCases": "S03, S13 / UX-05,08,09,12",
+    "tests": [
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "PRD:E2E-05", "TDD:E2E-05", "TDD:E2E-15"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-REL-003": {
+    "phase": 2,
+    "screensAndCases": "S03, S13 / UX-05,08,09,12",
+    "tests": [
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "PRD:E2E-05", "TDD:E2E-05", "TDD:E2E-15"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-REL-004": {
+    "phase": 2,
+    "screensAndCases": "S03, S13 / UX-05,08,09,12",
+    "tests": [
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "PRD:E2E-05", "TDD:E2E-05", "TDD:E2E-15"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-REL-005": {
+    "phase": 2,
+    "screensAndCases": "S03, S13 / UX-05,08,09,12",
+    "tests": [
+      "tests/integration/graph.test.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-04", "PRD:E2E-05", "TDD:E2E-05", "TDD:E2E-15"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-SET-001": {
+    "phase": 1,
+    "screensAndCases": "S11, S23–24 / UX-03,23",
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-03", "PRD:E2E-18", "TDD:E2E-03", "TDD:E2E-18"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-SET-002": {
+    "phase": 4,
+    "screensAndCases": "S11, S23–24 / UX-03,23",
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/integration/memory.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-03", "PRD:E2E-18", "TDD:E2E-03", "TDD:E2E-18"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-SET-003": {
+    "phase": 4,
+    "screensAndCases": "S11, S23–24 / UX-03,23",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/component/transfer.test.tsx",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-03", "PRD:E2E-18", "TDD:E2E-03", "TDD:E2E-18"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-SRCH-001": {
+    "phase": 2,
+    "screensAndCases": "S04, S06 / UX-10",
+    "tests": ["tests/component/ui.test.tsx", "tests/performance/graph.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-06", "TDD:E2E-04", "TDD:E2E-06"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-SRCH-002": {
+    "phase": 2,
+    "screensAndCases": "S04, S06 / UX-10",
+    "tests": ["tests/component/ui.test.tsx", "tests/performance/graph.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-06", "TDD:E2E-04", "TDD:E2E-06"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-STORY-001": {
+    "phase": 3,
+    "screensAndCases": "S07–08, S17 / UX-18",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-11", "TDD:E2E-10"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-STORY-002": {
+    "phase": 3,
+    "screensAndCases": "S07–08, S17 / UX-18",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-11", "TDD:E2E-10"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-STORY-003": {
+    "phase": 3,
+    "screensAndCases": "S07–08, S17 / UX-18",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/memory.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-11", "TDD:E2E-10"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-TREE-001": {
+    "phase": 2,
+    "screensAndCases": "S03, S25 / UX-04–07,15",
+    "tests": [
+      "tests/component/tree.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/performance/graph.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-06", "TDD:E2E-06"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-TREE-002": {
+    "phase": 2,
+    "screensAndCases": "S03, S25 / UX-04–07,15",
+    "tests": [
+      "tests/component/tree.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/performance/graph.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-06", "TDD:E2E-06"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-TREE-003": {
+    "phase": 2,
+    "screensAndCases": "S03, S25 / UX-04–07,15",
+    "tests": [
+      "tests/component/tree.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/performance/graph.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-06", "TDD:E2E-06"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-TREE-004": {
+    "phase": 2,
+    "screensAndCases": "S03, S25 / UX-04–07,15",
+    "tests": [
+      "tests/component/tree.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/performance/graph.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-06", "TDD:E2E-06"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-TREE-005": {
+    "phase": 2,
+    "screensAndCases": "S03, S25 / UX-04–07,15",
+    "tests": [
+      "tests/component/tree.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/performance/graph.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-06", "TDD:E2E-06"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-TREE-006": {
+    "phase": 2,
+    "screensAndCases": "S03, S25 / UX-04–07,15",
+    "tests": [
+      "tests/component/tree.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/performance/graph.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-06", "TDD:E2E-06"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-TREE-007": {
+    "phase": 3,
+    "screensAndCases": "S03, S25 / UX-04–07,15",
+    "tests": ["tests/component/memory.test.tsx", "tests/e2e/family.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-09", "TDD:E2E-12"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-UX-001": {
+    "phase": 1,
+    "screensAndCases": "全部页面 / UX-25,26",
+    "tests": ["tests/component/ui.test.tsx", "tests/e2e/family.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-15", "TDD:E2E-08"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-UX-002": {
+    "phase": 1,
+    "screensAndCases": "全部页面 / UX-25,26",
+    "tests": ["tests/component/ui.test.tsx", "tests/e2e/family.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-15", "TDD:E2E-08"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-UX-003": {
+    "phase": 1,
+    "screensAndCases": "全部页面 / UX-25,26",
+    "tests": ["tests/component/ui.test.tsx", "tests/e2e/family.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-15", "TDD:E2E-08"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-UX-004": {
+    "phase": 1,
+    "screensAndCases": "全部页面 / UX-25,26",
+    "tests": ["tests/component/ui.test.tsx", "tests/e2e/family.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-15", "TDD:E2E-08"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-UX-005": {
+    "phase": 1,
+    "screensAndCases": "全部页面 / UX-25,26",
+    "tests": ["tests/component/ui.test.tsx", "tests/e2e/family.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-15", "TDD:E2E-08"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-A11Y-001": {
+    "phase": 1,
+    "screensAndCases": "UX-07,26",
+    "tests": ["tests/e2e/family.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-15", "TDD:E2E-08"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-COMP-001": {
+    "phase": 5,
+    "screensAndCases": "UX-25,28",
+    "tests": ["tests/e2e/family.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-15", "TDD:E2E-08"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-COST-001": {
+    "phase": 4,
+    "screensAndCases": "UX-23",
+    "tests": [
+      "tests/integration/memory.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-17", "TDD:E2E-17"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-DATA-001": {
+    "phase": 4,
+    "screensAndCases": "UX-08,09,19–22",
+    "tests": [
+      "tests/component/transfer.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/transfer.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-13", "TDD:E2E-14"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-I18N-001": {
+    "phase": 1,
+    "screensAndCases": "UX-25",
+    "tests": ["tests/component/ui.test.tsx", "tests/unit/exchange.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-15", "TDD:E2E-08"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-MAINT-001": {
+    "phase": 1,
+    "screensAndCases": "工程检查、UX-28",
+    "tests": ["tests/integration/write.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-18", "TDD:E2E-18"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-PERF-001": {
+    "phase": 2,
+    "screensAndCases": "UX-06,13,21",
+    "tests": ["tests/performance/graph.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-16", "TDD:E2E-17"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-PERF-002": {
+    "phase": 2,
+    "screensAndCases": "UX-06,13,21",
+    "tests": ["tests/e2e/loading.spec.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-16", "TDD:E2E-17"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-PERF-003": {
+    "phase": 2,
+    "screensAndCases": "UX-06,13,21",
+    "tests": ["tests/performance/graph.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-16", "TDD:E2E-17"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-PERF-004": {
+    "phase": 2,
+    "screensAndCases": "UX-06,13,21",
+    "tests": ["tests/performance/household.test.ts"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-16", "TDD:E2E-17"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-PERF-005": {
+    "phase": 2,
+    "screensAndCases": "UX-06,13,21",
+    "tests": [
+      "tests/integration/transfer.test.ts",
+      "tests/performance/graph.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-16", "TDD:E2E-17"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-PRIV-001": {
+    "phase": 1,
+    "screensAndCases": "UX-02,15,27",
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/integration/write.test.ts",
+      "tests/security/auth.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-01", "PRD:E2E-02", "TDD:E2E-01", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-REL-001": {
+    "phase": 2,
+    "screensAndCases": "UX-21,22,27",
+    "tests": [
+      "tests/integration/transfer.test.ts",
+      "tests/integration/write.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-05", "PRD:E2E-13", "TDD:E2E-15"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-SEC-001": {
+    "phase": 1,
+    "screensAndCases": "UX-01,02,15,24,27",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/security/auth.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-02", "PRD:E2E-13", "TDD:E2E-02", "TDD:E2E-14"],
+    "evidence": "docs/delivery.md"
+  },
+  "NFR-SEC-002": {
+    "phase": 1,
+    "screensAndCases": "UX-01,02,15,24,27",
+    "tests": [
+      "tests/component/memory.test.tsx",
+      "tests/security/auth.test.ts",
+      "tests/unit/exchange.test.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-02", "PRD:E2E-13", "TDD:E2E-02", "TDD:E2E-14"],
+    "evidence": "docs/delivery.md"
+  }
+}

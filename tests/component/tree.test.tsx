@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+import { test, expect, vi, afterEach } from "vitest";
+import {
+  render,
+  screen,
+  fireEvent,
+  cleanup,
+  waitFor,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import "../../packages/i18n";
+import { queries, reset } from "../../apps/web/src/api";
+import Tree from "../../apps/web/src/Tree";
+import { familyLayout, neighbourhood } from "../../apps/web/src/graph";
+import type { Graph } from "../../packages/domain/graph";
+vi.mock("@xyflow/react", () => ({
+  ReactFlow: ({
+    nodes,
+    onNodeClick,
+  }: {
+    nodes: { id: string; data: { label: ReactNode } }[];
+    onNodeClick: (e: unknown, n: unknown) => void;
+  }) => (
+    <div>
+      {nodes.map((n) => (
+        <button
+          key={n.id}
+          data-testid={"node" + n.id}
+          onClick={(e) => onNodeClick(e, n)}
+        >
+          {n.data.label}
+        </button>
+      ))}
+    </div>
+  ),
+  Background: () => null,
+  Controls: () => null,
+}));
+afterEach(() => {
+  cleanup();
+  reset();
+  vi.unstubAllGlobals();
+});
+const graph: Graph = {
+  people: ["A", "B", "C", "D", "E"].map((id) => ({
+    id,
+    nameEn: id,
+    nameZh: "",
+    version: 1,
+    gender: "female",
+    lifeStatus: "living",
+    birthDate: { kind: "year", year: 1990 },
+  })),
+  relations: ["AB", "AC", "BD"].map((id) => ({
+    type: "parent",
+    id,
+    parentId: id[0]!,
+    childId: id[1]!,
+    kind: "biological",
+    certainty: "confirmed",
+    visibility: "family",
+    status: "current",
+    version: 1,
+  })),
+  overrides: [],
+};
+test("inferred siblings, branch collapse and same-generation positions", () => {
+  const ids = neighbourhood(graph, "B", 1, true, new Set());
+  expect(ids).toEqual(["B", "A", "C", "D"]);
+  expect(neighbourhood(graph, "B", 1, false, new Set())).toEqual([
+    "B",
+    "A",
+    "D",
+  ]);
+  expect(neighbourhood(graph, "B", 2, true, new Set(["A"]))).not.toContain("C");
+  const pos = familyLayout(
+    graph,
+    "B",
+    ids.map((id) => ({ id, x: 0, y: 0 })),
+    true,
+    true,
+  );
+  const point = (id: string) => pos.find((n) => n.id === id)!;
+  expect(point("A").y).toBeLessThan(point("B").y);
+  expect(point("B").y).toBe(point("C").y);
+  expect(point("B").x).not.toBe(point("C").x);
+  expect(point("D").y).toBeGreaterThan(point("C").y);
+});
+test("keyboard selection, branch expansion, density, depth and two-person query", async () => {
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage?: (e: unknown) => void;
+      postMessage(data: { children: { id: string }[] }) {
+        if (!data.children) return;
+        queueMicrotask(() =>
+          this.onmessage?.({
+            data: data.children.map((n, i) => ({ ...n, x: i, y: i })),
+          }),
+        );
+      }
+      terminate() {}
+    },
+  );
+  vi.stubGlobal("fetch", async () => Response.json({ data: [] }));
+  const centre = vi.fn(),
+    select = vi.fn();
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queries}>
+        <Tree
+          graph={graph}
+          s={{ role: "viewer", csrfToken: "test", expiresAt: 1 }}
+          f={{ timezone: "UTC" }}
+          label={(p) => p.nameEn}
+          centre={centre}
+          select={select}
+          focus="B"
+          mode="centred"
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  const click = async (text: string) =>
+    fireEvent.click(await screen.findByText(text));
+  fireEvent.click(await screen.findByTestId("nodeC"));
+  await click("Set as focus person");
+  await click("Relationships");
+  expect(centre).toHaveBeenCalledWith("C");
+  expect(select).toHaveBeenCalledWith("B", "C");
+  await click("Detailed");
+  await waitFor(() =>
+    expect(screen.getByTestId("nodeD").textContent).toContain("1990"),
+  );
+  await click("Fold branch");
+  await waitFor(() => expect(screen.queryByTestId("nodeD")).toBeNull());
+  await click("Expand branch");
+  await screen.findByTestId("nodeA");
+  await click("+");
+  await click("−");
+  await screen.findByTestId("nodeA");
+});

@@ -1,0 +1,470 @@
+import { lazy, Suspense, useEffect, useState, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  Link,
+  NavLink,
+  useLocation,
+  useNavigate,
+  Navigate,
+} from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Moon,
+  Sun,
+  Monitor,
+  Languages,
+  House,
+  Settings2,
+  LogOut,
+  UsersRound,
+  UserPlus,
+} from "lucide-react";
+import { preference, save } from "../../../packages/i18n";
+import type { Person, Session, Settings } from "../../../packages/domain";
+import { api, Failure, reset, safePath, queries } from "./api";
+import { Login, Editor, ErrorBox } from "./Forms";
+import { Network, Waypoints } from "lucide-react";
+import { Explore, useExplorer } from "./Explore";
+import { loadGraph } from "./graph";
+import { Grove } from "./Grove";
+import { BookOpen } from "lucide-react";
+import { Timeline, Portrait } from "./Timeline";
+const Memories = lazy(() => import("./Memories"));
+const Transfer = lazy(() => import("./Transfer"));
+const Records = lazy(() => import("./Records"));
+function Header({ logout }: { logout?: (() => void) | undefined }) {
+  const { t, i18n } = useTranslation();
+  const [theme, choose] = useState(preference("theme", "system"));
+  useEffect(() => {
+    const system = matchMedia("(prefers-color-scheme: dark)");
+    function update() {
+      document.documentElement.dataset.theme = ["dark", "light"].includes(theme)
+        ? theme
+        : system.matches
+          ? "dark"
+          : "light";
+    }
+    update();
+    system.addEventListener("change", update);
+    return () => system.removeEventListener("change", update);
+  }, [theme]);
+  useEffect(() => {
+    document.documentElement.lang = i18n.language;
+  }, [i18n.language]);
+  return (
+    <header>
+      <Link className="brand" to="/">
+        <img src="/mark.svg" alt="" width="40" height="40" />
+        FamilyRoots
+      </Link>
+      <div className="tools">
+        <button
+          onClick={() => {
+            const lang = i18n.language === "zh-CN" ? "en-GB" : "zh-CN";
+            save("locale", lang);
+            void i18n.changeLanguage(lang);
+          }}
+        >
+          <Languages />
+          {t("language")}
+        </button>
+        <label className="choice">
+          {theme === "dark" ? (
+            <Moon />
+          ) : theme === "light" ? (
+            <Sun />
+          ) : (
+            <Monitor />
+          )}
+          <span>{t(theme)}</span>
+          <select
+            value={theme}
+            aria-label={t("theme")}
+            onChange={(e) => {
+              choose(e.target.value);
+              save("theme", e.target.value);
+            }}
+          >
+            {["system", "light", "dark"].map((k) => (
+              <option key={k} value={k}>
+                {t(k)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {logout && (
+          <button aria-label={t("logout")} title={t("logout")} onClick={logout}>
+            <LogOut />
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+function Family({ s }: { s: Session }) {
+  const { t, i18n } = useTranslation(),
+    { pathname } = useLocation(),
+    navigate = useNavigate();
+  const admin = s.role === "admin",
+    zh = i18n.language === "zh-CN";
+  const label = (p: { nameZh: string; nameEn: string }) =>
+    (zh ? p.nameZh : p.nameEn) || p.nameZh || p.nameEn || t("relative");
+  const settings = useQuery({
+    queryKey: ["settings", s.role],
+    queryFn: () => api<Settings>("settings", s),
+  });
+  const [first, preview] = useState<Person[]>();
+  const people = useQuery({
+    queryKey: ["people", s.role],
+    queryFn: () => loadGraph(s, preview),
+    enabled: !!settings.data?.initialized,
+  });
+  const [saved, mark] = useState(false);
+  const done = () => {
+    void queries.invalidateQueries();
+    navigate("/");
+    mark(true);
+  };
+  const f = settings.data;
+  const explorer = useExplorer({
+    s,
+    graph: people.data ?? { people: [], relations: [], overrides: [] },
+    label,
+    f: f!,
+  });
+  if (settings.error || people.error)
+    return (
+      <>
+        <ErrorBox error={settings.error || people.error} />
+        <button onClick={() => void queries.refetchQueries()}>
+          {t("retry")}
+        </button>
+      </>
+    );
+  if (!f) return <p role="status">{t("loading")}</p>;
+  const transferRoute =
+    pathname === "/admin/transfer" ||
+    /^\/admin\/data(?:\/(?:export|import(?:\/[a-f0-9-]+)?))?$/.test(pathname);
+  if (!admin && pathname !== "/admin/setup" && pathname.startsWith("/admin"))
+    return (
+      <>
+        <p role="alert">{t("FORBIDDEN")}</p>
+        <Link to="/">{t("home")}</Link>
+      </>
+    );
+  if (!f.initialized)
+    return !admin ? (
+      <p>{t("waiting")}</p>
+    ) : transferRoute ? (
+      <Suspense fallback={<p>{t("loading")}</p>}>
+        <Transfer s={s} empty />
+      </Suspense>
+    ) : pathname === "/admin/setup" ? (
+      <>
+        <Editor session={s} settings={f} done={done} />
+        <Link to="/admin/transfer">{t("transfer")}</Link>
+      </>
+    ) : (
+      <Navigate to="/admin/setup" replace />
+    );
+  if (["/login", "/admin/setup"].includes(pathname))
+    return <Navigate to="/" replace />;
+  const list = people.data?.people ?? (pathname === "/" ? first : undefined);
+  const context = { s, people: list ?? [], label, zone: f.timezone };
+  const add = (
+    <Link className="primary" to="/admin/people/new">
+      <UserPlus />
+      {t(list?.length ? "add" : "addFirst")}
+    </Link>
+  );
+  return (
+    <div className="shell">
+      <nav>
+        {[
+          ["/", "home", House],
+          ["/tree", "tree", Network],
+          ["/people", "people", UsersRound],
+          ["/relationships", "kin", Waypoints],
+          ["/memories", "memories", BookOpen],
+          ...(admin ? [["/admin", "admin", Settings2] as const] : []),
+        ].map(([to, k, Icon]) => (
+          <NavLink
+            key={String(to)}
+            to={String(to)}
+            end={to === "/"}
+            onClick={() => mark(false)}
+          >
+            <Icon />
+            {t(String(k))}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="workspace">
+        {saved && <p role="status">{t("done")}</p>}
+        {pathname === "/" || pathname === "/people" ? (
+          <>
+            <div className="hero">
+              <div>
+                {f.logoMediaId && (
+                  <img
+                    className="avatar"
+                    alt={t("familyLogo")}
+                    src={"/api/v1/media/" + f.logoMediaId}
+                  />
+                )}
+                <small>{t(admin ? "administrator" : "viewer")}</small>
+                <h1>{pathname === "/" ? label(f) : t("people")}</h1>
+                <p>
+                  {(zh ? f.descriptionZh : f.descriptionEn) ||
+                    f.descriptionZh ||
+                    f.descriptionEn}
+                </p>
+                {admin && list && add}
+              </div>
+              <Grove />
+            </div>
+            {pathname === "/" &&
+              (people.data ? (
+                <Timeline context={context} />
+              ) : (
+                <p role="status">{t("loading")}</p>
+              ))}
+            {pathname === "/people" && list ? (
+              <Explore {...explorer} />
+            ) : !list ? (
+              <p role="status">{t("loading")}</p>
+            ) : list.length ? (
+              <ul>
+                {list.slice(0, 12).map((p) => (
+                  <li className="row" key={p.id}>
+                    <Portrait p={p} s={s} label={label(p)} />
+                    <Link to={"/people/" + p.id}>{label(p)}</Link>
+                    {p.gender && <span>{t(p.gender)}</span>}
+                    {p.id === f.defaultFocusId && <small>◎</small>}
+                  </li>
+                ))}
+                {list.length > 12 && (
+                  <li>
+                    <Link to="/people">
+                      {t("all")} · {list.length}
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            ) : (
+              <p>{t("empty")}</p>
+            )}
+          </>
+        ) : [
+            "/memories",
+            "/stories",
+            "/events",
+            "/admin/stories",
+            "/admin/events",
+            "/admin/media",
+          ].includes(pathname) || /^\/stories\/[a-f0-9-]+$/.test(pathname) ? (
+          <Suspense fallback={<p>{t("loading")}</p>}>
+            <Memories c={context} />
+          </Suspense>
+        ) : admin && transferRoute ? (
+          <Suspense fallback={<p>{t("loading")}</p>}>
+            <Transfer s={s} />
+          </Suspense>
+        ) : admin &&
+          [
+            "/admin/records",
+            "/admin/audit",
+            "/admin/trash",
+            "/admin/maintenance",
+          ].includes(pathname) ? (
+          <Suspense fallback={<p>{t("loading")}</p>}>
+            <Records key={pathname} s={s} />
+          </Suspense>
+        ) : admin && pathname === "/admin" ? (
+          <>
+            <h1>{t("admin")}</h1>
+            <div className="actions">
+              {add}
+              <Link className="secondary" to="/admin/settings">
+                {t("familySettings")}
+              </Link>
+              <Link className="secondary" to="/admin/data">
+                {t("transfer")}
+              </Link>
+              {(
+                [
+                  ["relationships", "manageLinks"],
+                  ["kinship", "override"],
+                  ["stories", "story"],
+                  ["events", "event"],
+                  ["media", "media"],
+                  ["audit", "audit"],
+                  ["trash", "trash"],
+                  ["maintenance", "capacity"],
+                ] as const
+              ).map(([route, key]) => (
+                <Link className="secondary" key={route} to={"/admin/" + route}>
+                  {t(key)}
+                </Link>
+              ))}
+            </div>
+          </>
+        ) : admin &&
+          ["/admin/settings", "/admin/people/new"].includes(pathname) ? (
+          <Editor
+            key={pathname}
+            session={s}
+            settings={f}
+            adding={pathname.endsWith("/new")}
+            existing={list ?? []}
+            done={done}
+          />
+        ) : list ? (
+          <Explore {...explorer} />
+        ) : (
+          <p>{t("loading")}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+export function App() {
+  const { t } = useTranslation(),
+    navigate = useNavigate();
+  const [session, set] = useState<Session>(),
+    [checking, check] = useState(true),
+    [error, setError] = useState<unknown>(),
+    [expired, showExpired] = useState(false);
+  const channel = useRef<BroadcastChannel | null>(null),
+    pending = useRef<Session | undefined>(undefined);
+  const from = useRef(safePath(location.pathname));
+  function end(expired: boolean) {
+    reset();
+    set(undefined);
+    showExpired(expired);
+    check(false);
+    setError(null);
+    navigate("/login", { replace: true });
+  }
+  async function validate() {
+    if (pending.current) return;
+    try {
+      const active = await api<Session>("auth/session");
+      set((existing) => {
+        if (existing?.csrfToken !== active.csrfToken) queries.clear();
+        return active;
+      });
+      await queries.invalidateQueries();
+      setError(null);
+      check(false);
+    } catch (err) {
+      if (err instanceof Failure) {
+        if (["AUTH_REQUIRED", "SESSION_EXPIRED"].includes(err.code))
+          end(err.code === "SESSION_EXPIRED");
+        else {
+          setError(err);
+          check(false);
+        }
+      }
+    }
+  }
+  useEffect(() => {
+    const expire = () => end(true);
+    const refresh = () => {
+      check(true);
+      void validate();
+    };
+    const visibility = () => {
+      if (document.hidden) check(true);
+      else refresh();
+    };
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
+    };
+    const bc =
+      typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel("fr")
+        : null;
+    channel.current = bc;
+    if (bc)
+      bc.onmessage = (event) =>
+        event.data === "logout" ? expire() : refresh();
+    const sync = (e: StorageEvent) => {
+      if (e.key === "fr.signal") refresh();
+    };
+    window.addEventListener("storage", sync);
+    window.addEventListener("expired", expire);
+    window.addEventListener("pageshow", restore);
+    document.addEventListener("visibilitychange", visibility);
+    void validate();
+    const timer = setInterval(() => {
+      if (!document.hidden && location.pathname !== "/login") refresh();
+    }, 60000);
+    return () => {
+      clearInterval(timer);
+      bc?.close();
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("expired", expire);
+      window.removeEventListener("pageshow", restore);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, []);
+  function signal(event: string) {
+    if (channel.current) channel.current.postMessage(event);
+    else save("signal", crypto.randomUUID());
+  }
+  async function logout() {
+    const current = pending.current ?? session;
+    if (!current) return;
+    pending.current = current;
+    end(false);
+    check(true);
+    try {
+      await api("auth/logout", current, {});
+      pending.current = undefined;
+      signal("logout");
+    } catch (err) {
+      if (
+        err instanceof Failure &&
+        ["AUTH_REQUIRED", "SESSION_EXPIRED"].includes(err.code)
+      )
+        pending.current = undefined;
+      else setError(new Failure("unconfirmed"));
+    } finally {
+      check(false);
+    }
+  }
+  return (
+    <>
+      <a href="#main" className="skip">
+        {t("skip")}
+      </a>
+      <Header logout={session && !checking ? logout : undefined} />
+      {error ? (
+        <main id="main">
+          <ErrorBox error={error} />
+          <button onClick={() => (pending.current ? logout() : validate())}>
+            {t("retry")}
+          </button>
+        </main>
+      ) : session ? (
+        <main id="main" hidden={checking}>
+          <Family key={session.csrfToken} s={session} />
+        </main>
+      ) : checking ? (
+        <main role="status">{t("loading")}</main>
+      ) : (
+        <Login
+          expired={expired}
+          enter={(s) => {
+            reset();
+            set(s);
+            navigate(from.current, { replace: true });
+            from.current = "/";
+            signal("refresh");
+          }}
+        />
+      )}
+    </>
+  );
+}
