@@ -81,6 +81,17 @@ test("restore a complete archive into an independent empty instance", async ({
   const meta = { schemaVersion: 1, counts: counts(d) };
   expect((await b.req("admin/import", meta)).status).toBe(403);
   await b.req("auth/reconfirm", { passcode: target.keys.admin });
+  expect(
+    (
+      await b.req("admin/import", {
+        ...meta,
+        counts: {
+          ...meta.counts,
+          field_visibility: meta.counts.field_visibility - 1,
+        },
+      })
+    ).status,
+  ).toBe(422);
   const temp = (await b.req("admin/import", meta)).data!.id!;
   expect(
     (await b.req("admin/import/" + temp + "/commit", { confirm: temp, seq: 0 }))

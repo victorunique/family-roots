@@ -217,3 +217,57 @@ test("speech only accepts local voices, SVG names are inert and revision checked
   await click("Print / PDF");
   await waitFor(() => expect(print).toHaveBeenCalled());
 });
+test("batch deletion requires reauthentication and stops at the first conflict", async () => {
+  const deleted: string[] = [];
+  const items = ["first", "second", "third"].map((id) => ({
+    id,
+    resource_type: "story",
+    resource_id: crypto.randomUUID(),
+    deleted_at: 1,
+    expires_at: 2,
+    version: 1,
+  }));
+  vi.stubGlobal("confirm", () => true);
+  vi.stubGlobal("fetch", async (path: string, opts: RequestInit) => {
+    if (opts.method === "DELETE") {
+      deleted.push(path);
+      if (deleted.length === 2)
+        return Response.json(
+          { error: { code: "DEPENDENCIES" } },
+          { status: 409 },
+        );
+    }
+    return Response.json({ data: path.includes("trash?") ? items : [] });
+  });
+  const dialog = HTMLDialogElement.prototype;
+  const original = { showModal: dialog.showModal, close: dialog.close };
+  dialog.showModal = function () {
+    this.open = true;
+  };
+  dialog.close = function () {
+    this.dispatchEvent(new Event("close"));
+  };
+  try {
+    mount(<Records s={s} />);
+    await click("Recycle bin");
+    for (const box of await screen.findAllByLabelText(
+      /Select for permanent deletion/,
+    ))
+      fireEvent.click(box);
+    fireEvent.click(screen.getByText(/Delete selected permanently · 3/));
+    expect(deleted).toEqual([]);
+    const password = await screen.findByLabelText(
+      /Re-enter the administrator passcode/,
+    );
+    fireEvent.change(password, { target: { value: "local-test" } });
+    fireEvent.submit(password.closest("form")!);
+    await screen.findByText(/Confirmed deletions · 1 \/ 3/);
+    await screen.findByRole("alert");
+    expect(deleted).toEqual([
+      "/api/v1/admin/trash/first",
+      "/api/v1/admin/trash/second",
+    ]);
+  } finally {
+    Object.assign(dialog, original);
+  }
+});

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fields } from "../../../packages/domain/graph";
 import { type C, sql, ok, fail, input, digest, mac, Problem } from "./core";
 import { binary, clean } from "./memories";
 import { fresh, mutate } from "./store";
@@ -97,7 +98,11 @@ export async function begin(c: C) {
       counts: z.record(table, z.int().nonnegative()),
     }),
   );
-  if (counts.family_settings !== 1) fail(422, "INVALID_BACKUP");
+  if (
+    counts.family_settings !== 1 ||
+    counts.field_visibility !== counts.people * fields.length
+  )
+    fail(422, "INVALID_BACKUP");
   const id = crypto.randomUUID(),
     s = c.var.session;
   await guarded(

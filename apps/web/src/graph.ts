@@ -152,3 +152,39 @@ export function neighbourhood(
         if (!result.has(next)) result.set(next, n + 1);
   return Array.from(result.keys());
 }
+
+// A person can be reached through paths with different generation offsets.
+// Keep a single record and attach the conflicting edge to a view-only occurrence.
+export function occurrences<
+  T extends { source: string; target: string; id: string },
+>(
+  graph: Graph,
+  positions: { id: string; x: number; y: number }[],
+  edges: T[],
+  detailed: boolean,
+) {
+  const nodes = positions.map((n) => ({ ...n, personId: n.id }));
+  const primary = new Map(nodes.map((n) => [n.id, n]));
+  const parents = new Set(
+    graph.relations.filter((r) => r.type === "parent").map((r) => r.id),
+  );
+  const copies = new Set<string>();
+  const right = new Map<number, number>();
+  for (const n of nodes) right.set(n.y, Math.max(right.get(n.y) ?? 0, n.x));
+  const links = edges.map((edge) => {
+    const from = primary.get(edge.source),
+      to = primary.get(edge.target);
+    if (!from || !to) return edge;
+    const y = from.y + (parents.has(edge.id) ? (detailed ? 258 : 174) : 0);
+    if (y === to.y) return edge;
+    const id = to.id + "@" + y;
+    if (!copies.has(id)) {
+      const x = (right.get(y) ?? from.x) + (detailed ? 260 : 204);
+      nodes.push({ id, x, y, personId: to.id });
+      right.set(y, x);
+      copies.add(id);
+    }
+    return { ...edge, target: id };
+  });
+  return { nodes, links };
+}

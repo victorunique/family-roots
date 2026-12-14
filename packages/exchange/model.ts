@@ -155,6 +155,21 @@ export function validateData(d: Dataset) {
   for (const t of names) for (const r of d[t]) validate(t, r);
   const ids = new Set(d.people.map((p) => p.id));
   check(ids.size === d.people.length);
+  const permissions = new Set<string>();
+  for (const v of d.field_visibility) {
+    check(ids.has(v.resource_id));
+    const key = v.resource_id + ":" + v.field_key;
+    check(!permissions.has(key));
+    permissions.add(key);
+  }
+  check(permissions.size === ids.size * fields.length);
+  const focus = d.family_settings[0]?.default_focus_id;
+  if (focus)
+    check(d.people.some((p) => p.id === focus && p.deleted_at === null));
+  for (const n of d.person_names) check(ids.has(n.person_id));
+  for (const e of [...d.partner_edges, ...d.sibling_assertions]) {
+    check(ids.has(e.a_id) && ids.has(e.b_id) && e.a_id !== e.b_id);
+  }
   const graph = new Map<string, string[]>();
   for (const e of d.parent_edges) {
     check(ids.has(e.parent_id) && ids.has(e.child_id));

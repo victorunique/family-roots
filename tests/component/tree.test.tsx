@@ -13,7 +13,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import "../../packages/i18n";
 import { queries, reset } from "../../apps/web/src/api";
 import Tree from "../../apps/web/src/Tree";
-import { familyLayout, neighbourhood } from "../../apps/web/src/graph";
+import {
+  familyLayout,
+  neighbourhood,
+  occurrences,
+} from "../../apps/web/src/graph";
 import type { Graph } from "../../packages/domain/graph";
 vi.mock("@xyflow/react", () => ({
   ReactFlow: ({
@@ -141,4 +145,28 @@ test("keyboard selection, branch expansion, density, depth and two-person query"
   await click("+");
   await click("−");
   await screen.findByTestId("nodeA");
+});
+test("generation conflicts use a linked display copy without changing the person", () => {
+  const input = [
+    { id: "A", x: 16, y: 16 },
+    { id: "B", x: 16, y: 190 },
+    { id: "D", x: 16, y: 364 },
+  ];
+  const edges = [
+    { id: "AB", source: "A", target: "B" },
+    { id: "BD", source: "B", target: "D" },
+    { id: "partner", source: "A", target: "D" },
+    { id: "another", source: "A", target: "D" },
+  ];
+  const { nodes, links } = occurrences(graph, input, edges, false);
+  expect(nodes).toHaveLength(4);
+  expect(nodes[3]).toMatchObject({ personId: "D", x: 220, y: 16 });
+  expect(links.map((e) => e.target)).toEqual([
+    "B",
+    "D",
+    nodes[3]!.id,
+    nodes[3]!.id,
+  ]);
+  expect(input).toHaveLength(3);
+  expect(edges[2]!.target).toBe("D");
 });

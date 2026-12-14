@@ -1,6 +1,18 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 const words: Record<string, [string, string]> = {
+  gedCounts: [
+    "Importing {{people}} people, {{families}} families and {{relations}} relationships",
+    "将导入 {{people}} 位人物、{{families}} 个家庭和 {{relations}} 条关系",
+  ],
+  samePerson: ["Same person · locate original", "同一人 · 定位原节点"],
+  batchPurge: ["Delete selected permanently", "永久删除所选记录"],
+  batchProgress: ["Confirmed deletions", "已确认删除"],
+  batchNotice: [
+    "Each deletion is permanent. If an item fails, the remaining items will be left untouched. Delete downloaded copies separately.",
+    "每条记录删除后无法撤销。遇到失败将停止处理后续项目。请另行删除已下载的备份。",
+  ],
+  selectPurge: ["Select for permanent deletion", "选择永久删除"],
   imageSize: ["Maximum image size", "图片最长边"],
   avatarSize: ["Avatar · 512 px", "头像 · 512 像素"],
   photoSize: ["Photo · 2048 px", "照片 · 2048 像素"],

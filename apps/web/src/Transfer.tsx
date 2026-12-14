@@ -140,6 +140,7 @@ export default function Transfer({
     [status, info] = useState(""),
     [error, fail] = useState<unknown>(),
     [warnings, report] = useState<string[]>([]),
+    [previewStats, setPreview] = useState(""),
     [result, set] = useState<{ name: string; blob: Blob }[]>([]),
     [source, setSource] = useState<Source>(),
     [pending, reviewConflicts] = useState<{
@@ -187,6 +188,8 @@ export default function Transfer({
       await op();
       info(t("done"));
     } catch (e) {
+      if (e instanceof Error && /^GEDCOM #\d+$/.test(e.message))
+        report([e.message]);
       fail(
         e instanceof Failure
           ? e
@@ -224,6 +227,7 @@ export default function Transfer({
     }
   }
   async function preview() {
+    setPreview("");
     review(undefined);
     report([]);
     const files = Array.from(input.current?.files ?? []);
@@ -231,7 +235,7 @@ export default function Transfer({
     const current = await collect(s);
     if (files.length === 1 && /\.ged(com)?$/i.test(files[0]!.name)) {
       check(files[0]!.size <= 8000000 && !empty);
-      const { d, warnings } = importGed(
+      const { d, warnings, families } = importGed(
         new TextDecoder("utf-8", { fatal: true }).decode(
           await files[0]!.arrayBuffer(),
         ),
@@ -239,6 +243,17 @@ export default function Transfer({
       );
       validateData(d);
       report(warnings);
+      setPreview(
+        t("gedCounts", {
+          people: d.people.length - current.d.people.length,
+          families,
+          relations:
+            d.partner_edges.length +
+            d.parent_edges.length -
+            current.d.partner_edges.length -
+            current.d.parent_edges.length,
+        }),
+      );
       review({ ...current, d });
       change("appendTree");
     } else {
@@ -473,6 +488,7 @@ export default function Transfer({
       {source && (
         <>
           <h3>{t(mode)}</h3>
+          {previewStats && <p>{previewStats}</p>}
           <pre>{JSON.stringify(counts(source.d), null, 2)}</pre>
           <button
             className="primary"

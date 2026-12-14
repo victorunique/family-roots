@@ -1,5 +1,5 @@
 import { type Dataset, type Row, columns, check } from "./model";
-import { partialDate, type PartialDate } from "../domain/date";
+import { bounds, partialDate, type PartialDate } from "../domain/date";
 import { fields } from "../domain/graph";
 const months = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
 type Node = {
@@ -48,7 +48,7 @@ export function importGed(text: string, base: Dataset) {
     stack.length = level + 1;
     stack.push(n);
     if (
-      !"HEAD GEDC VERS CHAR SOUR SUBM FORM INDI NAME SEX BIRT DEAT DATE PLAC FAMC FAMS PEDI SURN GIVN FAM HUSB WIFE CHIL MARR DIV TRLR"
+      !"HEAD GEDC VERS CHAR SOUR SUBM FORM INDI NAME NICK _AKA SEX BIRT DEAT DATE PLAC FAMC FAMS PEDI SURN GIVN FAM HUSB WIFE CHIL MARR DIV TRLR"
         .split(" ")
         .includes(n.tag)
     )
@@ -73,28 +73,47 @@ export function importGed(text: string, base: Dataset) {
     deleted_at: null,
   };
   const personName = new Set(d.people.map((x) => x.name_zh || x.name_en));
-  function date(n?: Node) {
-    const node = first(n, "DATE");
-    if (!node) return null;
-    const [year, month, day] = node.value.split(" ").reverse();
-    const y = Number(year),
-      m = months.indexOf(month ?? "") + 1;
+  function calendar(text: string) {
+    const m = /^(?:(?:(\d{1,2}) )?([A-Z]{3}) )?(\d{1,4})$/.exec(text);
+    if (!m) return;
+    const year = Number(m[3]),
+      month = months.indexOf(m[2] ?? "") + 1;
     const parsed = partialDate.safeParse(
-      day
+      m[1]
         ? {
             kind: "exact",
             date:
-              year +
+              m[3]!.padStart(4, "0") +
               "-" +
-              String(m).padStart(2, "0") +
+              String(month).padStart(2, "0") +
               "-" +
-              day.padStart(2, "0"),
+              m[1].padStart(2, "0"),
           }
-        : month
-          ? { kind: "month", year: y, month: m }
-          : { kind: "year", year: y },
+        : m[2]
+          ? { kind: "month", month, year }
+          : { kind: "year", year },
     );
-    if (parsed.success) return JSON.stringify(parsed.data);
+    return parsed.data;
+  }
+  function date(n?: Node) {
+    const node = first(n, "DATE");
+    if (!node) return null;
+    const text = node.value.trim().toUpperCase().replace(/\s+/g, " ");
+    const simple = calendar(text);
+    if (simple) return JSON.stringify(simple);
+    const interval =
+      /^BET (.+?) AND (.+)$/.exec(text) ?? /^FROM (.+?) TO (.+)$/.exec(text);
+    if (interval) {
+      const from = bounds(calendar(interval[1]!))?.[0],
+        to = bounds(calendar(interval[2]!))?.[1];
+      if (from && to && from <= to)
+        return JSON.stringify({
+          kind: "range",
+          from,
+          to,
+          original: node.value.slice(0, 200),
+        });
+    }
     warn(node);
     return JSON.stringify({
       kind: "unknown",
@@ -134,6 +153,24 @@ export function importGed(text: string, base: Dataset) {
       birth_place: value(birth, "PLAC") || null,
     });
     if (first(death, "PLAC")) warn(first(death, "PLAC")!);
+    if (sex && !["M", "F", "U"].includes(sex)) warn(first(n, "SEX")!);
+    const aliases = [...children(name, "NICK"), ...children(n, "_AKA")];
+    for (const [index, alias] of aliases.entries()) {
+      const text = alias.value.trim().replaceAll("@@", "@");
+      if (index >= 32 || !text || text.length > 200) {
+        warn(alias);
+        continue;
+      }
+      d.person_names.push({
+        ...defaults,
+        id: crypto.randomUUID(),
+        person_id: id,
+        kind: "nickname",
+        value: text,
+        locale: null,
+        visibility: "admin",
+      });
+    }
     d.people.push(p);
     for (const field_key of fields)
       d.field_visibility.push({
@@ -149,7 +186,9 @@ export function importGed(text: string, base: Dataset) {
     return id;
   };
   const common = { ...defaults, certainty: "reported", visibility: "admin" };
+  const families = new Map(children(root, "FAM").map((n) => [n.ref, n]));
   for (const fam of children(root, "FAM")) {
+    if (!fam.ref) throw Error("GEDCOM #" + fam.line);
     const parents = [...children(fam, "HUSB"), ...children(fam, "WIFE")].map(
       idOf,
     );
@@ -198,9 +237,21 @@ export function importGed(text: string, base: Dataset) {
   }
   for (const person of byRef.values())
     for (const n of person.children)
-      if (["FAMC", "FAMS"].includes(n.tag) && !refs.has(n.value))
-        throw Error("GEDCOM #" + n.line);
-  return { d, warnings, version };
+      if (["FAMC", "FAMS"].includes(n.tag)) {
+        const family = families.get(n.value);
+        if (!family) throw Error("GEDCOM #" + n.line);
+        if (
+          !family.children.some(
+            (x) =>
+              x.value === person.ref &&
+              (n.tag === "FAMC"
+                ? x.tag === "CHIL"
+                : ["HUSB", "WIFE"].includes(x.tag)),
+          )
+        )
+          warn(n);
+      }
+  return { d, warnings, version, families: families.size };
 }
 export function exportGed(d: Dataset, version: "5.5.1" | "7.0") {
   const lines = ["0 HEAD", "1 SOUR FamilyRoots", "1 GEDC", "2 VERS " + version],
@@ -231,6 +282,23 @@ export function exportGed(d: Dataset, version: "5.5.1" | "7.0") {
   function link(id: Row["id"], ...values: string[]) {
     links.set(id, [...(links.get(id) ?? []), ...values]);
   }
+  function emitDate(target: string[], raw: Row[string], id: unknown) {
+    const date = JSON.parse(String(raw)) as PartialDate;
+    function exact(iso: string) {
+      const [y, m, day] = iso.split("-");
+      return Number(day) + " " + months[Number(m) - 1] + " " + y;
+    }
+    if (date.kind === "exact") target.push("2 DATE " + exact(date.date));
+    else if (date.kind === "month" || date.kind === "year")
+      target.push(
+        "2 DATE " +
+          (date.kind === "month" ? months[date.month - 1] + " " : "") +
+          date.year,
+      );
+    else if (date.kind === "range")
+      target.push("2 DATE BET " + exact(date.from) + " AND " + exact(date.to));
+    else warnings.push("DATE " + id);
+  }
   for (const e of [...d.parent_edges, ...d.partner_edges]) {
     if (e.deleted_at !== null) continue;
     const id = "@F" + String(e.id).replaceAll("-", "") + "@",
@@ -256,8 +324,14 @@ export function exportGed(d: Dataset, version: "5.5.1" | "7.0") {
     } else {
       families.push("1 " + role(other) + " " + ref(other));
       link(other, "1 FAMS " + id);
-      if (e.kind === "marriage") families.push("1 MARR Y");
-      if (e.status === "divorced") families.push("1 DIV Y");
+      if (e.kind === "marriage") {
+        families.push(e.start_date_json ? "1 MARR" : "1 MARR Y");
+        if (e.start_date_json) emitDate(families, e.start_date_json, e.id);
+      }
+      if (e.status === "divorced") {
+        families.push(e.end_date_json ? "1 DIV" : "1 DIV Y");
+        if (e.end_date_json) emitDate(families, e.end_date_json, e.id);
+      }
     }
     if (e.start_date_json || e.end_date_json || e.status !== "unknown")
       warnings.push("STATUS " + e.id);
@@ -266,7 +340,15 @@ export function exportGed(d: Dataset, version: "5.5.1" | "7.0") {
     lines.push("0 " + ref(id) + " INDI");
     if (p.name_zh || p.name_en)
       lines.push("1 NAME " + clean(p.name_zh || p.name_en));
+    const aliases = d.person_names.filter(
+      (n) => n.person_id === id && n.deleted_at === null,
+    );
+    if (!p.name_zh && !p.name_en && (p.surname || aliases.length))
+      lines.push("1 NAME");
     if (p.surname) lines.push("2 SURN " + clean(p.surname));
+    for (const alias of aliases) lines.push("2 NICK " + clean(alias.value));
+    if (p.name_zh && p.name_en) warnings.push("NAME " + id);
+    if (p.gender === "other") warnings.push("SEX " + id);
     if (role(id)) lines.push("1 SEX " + (p.gender === "male" ? "M" : "F"));
     for (const [tag, k] of [
       ["BIRT", "birth_date_json"],
@@ -279,21 +361,7 @@ export function exportGed(d: Dataset, version: "5.5.1" | "7.0") {
       )
         continue;
       lines.push("1 " + tag + (tag === "DEAT" && !p[k] ? " Y" : ""));
-      if (p[k]) {
-        const date = JSON.parse(String(p[k])) as PartialDate;
-        if (date.kind === "exact") {
-          const [y, m, day] = date.date.split("-");
-          lines.push(
-            "2 DATE " + Number(day) + " " + months[Number(m) - 1] + " " + y,
-          );
-        } else if (date.kind === "year" || date.kind === "month")
-          lines.push(
-            "2 DATE " +
-              (date.kind === "month" ? months[date.month - 1] + " " : "") +
-              date.year,
-          );
-        else warnings.push("DATE " + id);
-      }
+      if (p[k]) emitDate(lines, p[k]!, id);
       if (tag === "BIRT" && p.birth_place)
         lines.push("2 PLAC " + clean(p.birth_place));
     }
@@ -303,7 +371,6 @@ export function exportGed(d: Dataset, version: "5.5.1" | "7.0") {
     "sibling_assertions",
     "kinship_overrides",
     "memories",
-    "person_names",
   ] as const)
     for (const r of d[t]) warnings.push(t + " " + r.id);
   return { text: [...lines, ...families, "0 TRLR", ""].join("\r\n"), warnings };

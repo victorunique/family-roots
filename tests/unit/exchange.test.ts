@@ -151,7 +151,7 @@ test("merge requires explicit choices and keeps privacy with each person", () =>
   const { d } = importGed(doc, family());
   const incoming = structuredClone(d);
   for (const p of incoming.people) p.name_zh = "导入";
-  for (const r of incoming.field_visibility) r.visibility = "admin";
+  for (const r of incoming.field_visibility) r.visibility = "family";
   const rows = conflicts(d, incoming);
   expect(rows.length).toBe(3);
   expect(() => mergeData(d, incoming, false)).toThrow();
@@ -169,4 +169,49 @@ test("merge requires explicit choices and keeps privacy with each person", () =>
       expected.field_visibility.filter((r) => r.resource_id === id),
     );
   }
+});
+test.each(["5.5.1", "7.0"] as const)(
+  "GEDCOM %s dates, aliases and typed references",
+  (version) => {
+    const text = doc
+      .replace("5.5.1", version)
+      .replace("1 MARR Y", "1 MARR\n2 DATE JAN 2001")
+      .replace("1 DIV Y", "1 DIV\n2 DATE 2020")
+      .replace("1 NAME 林叶", "1 NAME 林叶\n2 NICK 小叶\n1 _AKA Leaf")
+      .replace("MAR 2011", "BET JAN 2011 AND MAR 2011")
+      .replace("12 MAR 1983", "ABT 12 MAR 1983");
+    const { d, warnings, families } = importGed(text, family());
+    expect(families).toBe(1);
+    expect(warnings.join()).toContain("ABT");
+    expect(JSON.parse(String(d.people[0]!.birth_date_json))).toEqual({
+      kind: "unknown",
+      original: "ABT 12 MAR 1983",
+    });
+    expect(d.person_names.map((n) => n.value)).toEqual(["小叶", "Leaf"]);
+    validateData(d);
+    const back = importGed(exportGed(d, version).text, family()).d;
+    expect(back.person_names.map((n) => n.value)).toEqual(["小叶", "Leaf"]);
+    expect(JSON.parse(String(back.people[1]!.birth_date_json))).toMatchObject({
+      kind: "range",
+      from: "2011-01-01",
+      to: "2011-03-31",
+    });
+    expect(back.partner_edges[0]?.start_date_json).toEqual(
+      d.partner_edges[0]?.start_date_json,
+    );
+    expect(back.partner_edges[0]?.end_date_json).toEqual(
+      d.partner_edges[0]?.end_date_json,
+    );
+    expect(() =>
+      importGed(text.replace("1 FAMC @F@", "1 FAMC @P@"), family()),
+    ).toThrow(/GEDCOM #/);
+  },
+);
+test("missing and duplicated permissions never fall back to family sharing during restore", () => {
+  const { d } = importGed(doc, family());
+  const missing = structuredClone(d);
+  missing.field_visibility.shift();
+  expect(() => validateData(missing)).toThrow();
+  d.field_visibility[0] = d.field_visibility[1]!;
+  expect(() => validateData(d)).toThrow();
 });

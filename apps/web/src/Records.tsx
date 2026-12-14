@@ -69,6 +69,8 @@ export default function Records({ s }: { s: Session }) {
     [from, date] = useState(""),
     [err, fail] = useState<unknown>(),
     [busy, wait] = useState(false);
+  const [picked, mark] = useState<string[]>([]),
+    [progress, tally] = useState("");
   const path =
     "admin/" +
     (trash ? "trash" : "audit") +
@@ -105,10 +107,40 @@ export default function Records({ s }: { s: Session }) {
       wait(false);
     }
   }
+  const selected = rows.data?.filter((r) => picked.includes(r.id)) ?? [];
+  async function purgeSelected() {
+    if (
+      !selected.length ||
+      !confirm(
+        t("batchNotice") +
+          "\n" +
+          selected
+            .map((r) => t(r.resource_type) + " · " + r.resource_id)
+            .join("\n"),
+      )
+    )
+      return;
+    if (!(await reconfirm(s, t("RECONFIRM")))) return;
+    let count = 0;
+    tally("0 / " + selected.length);
+    try {
+      for (const row of selected) {
+        await writeEntry(row, true);
+        mark((old) => old.filter((id) => id !== row.id));
+        tally(++count + " / " + selected.length);
+      }
+    } finally {
+      await rows.refetch();
+    }
+  }
   async function restore(r: Entry, purge: boolean) {
     if (!confirm(t(purge ? "purgeNote" : "recover") + " · " + r.resource_id))
       return;
     if (purge && !(await reconfirm(s, t("RECONFIRM")))) return;
+    await writeEntry(r, purge);
+    mark((old) => old.filter((id) => id !== r.id));
+  }
+  async function writeEntry(r: Entry, purge: boolean) {
     await api(
       "admin/trash/" + r.id,
       s,
@@ -161,6 +193,8 @@ export default function Records({ s }: { s: Session }) {
           <div className="actions">
             <button
               onClick={() => {
+                mark([]);
+                tally("");
                 show(!trash);
                 page(0);
               }}
@@ -219,6 +253,21 @@ export default function Records({ s }: { s: Session }) {
             )}
           </div>
           <ErrorBox error={err || rows.error || usage.error} />
+          {trash && (
+            <div className="actions">
+              <button
+                disabled={busy || !selected.length}
+                onClick={() => run(purgeSelected)}
+              >
+                {t("batchPurge")} · {selected.length}
+              </button>
+              {progress && (
+                <span role="status">
+                  {t("batchProgress")} · {progress}
+                </span>
+              )}
+            </div>
+          )}
           {rows.data?.length === 0 && <p>{t("emptyList")}</p>}
           {rows.data?.map((r) => (
             <details key={r.id} className="panel">
@@ -228,6 +277,22 @@ export default function Records({ s }: { s: Session }) {
               </summary>
               {trash ? (
                 <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={picked.includes(r.id)}
+                      onChange={(e) => {
+                        mark(
+                          e.target.checked
+                            ? [...picked, r.id]
+                            : picked.filter((id) => id !== r.id),
+                        );
+                        tally("");
+                      }}
+                    />
+                    {t("selectPurge")} · {r.resource_id}
+                  </label>
                   <p>
                     {t("expiry")} {when(r.expires_at)}
                   </p>
@@ -275,12 +340,23 @@ export default function Records({ s }: { s: Session }) {
             </details>
           ))}
           <div className="actions">
-            <button disabled={!offset} onClick={() => page(offset - 25)}>
+            <button
+              disabled={busy || !offset}
+              onClick={() => {
+                mark([]);
+                tally("");
+                page(offset - 25);
+              }}
+            >
               {t("back")}
             </button>
             <button
-              disabled={rows.data?.length !== 25}
-              onClick={() => page(offset + 25)}
+              disabled={busy || rows.data?.length !== 25}
+              onClick={() => {
+                mark([]);
+                tally("");
+                page(offset + 25);
+              }}
             >
               {t("next")}
             </button>

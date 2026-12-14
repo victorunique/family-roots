@@ -4,6 +4,7 @@ import {
   Background,
   Controls,
   type Node,
+  type ReactFlowInstance,
   type Edge,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -11,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { type Graph, ends } from "../../../packages/domain/graph";
 import type { Person } from "../../../packages/domain";
-import { familyLayout, neighbourhood } from "./graph";
+import { familyLayout, neighbourhood, occurrences } from "./graph";
 import { age, localDay } from "../../../packages/domain/date";
 import { Portrait } from "./Timeline";
 import { Export } from "./Export";
@@ -36,6 +37,7 @@ export default function Tree({
   mode: string;
 }) {
   const { t } = useTranslation();
+  const [flow, ready] = useState<ReactFlowInstance>();
   const centred = mode === "centred";
   const [folded, fold] = useState(new Set<string>());
   const [depth, setDepth] = useState(centred ? 1 : 2),
@@ -130,10 +132,16 @@ export default function Tree({
     return () => worker.terminate();
   }, [visible, edges, detailed, focus, graph, centred]);
   const person = people.get(selected);
-  const nodes: Node[] = (positions ?? [])
-    .filter((n) => people.has(n.id))
+  const { nodes: cards, links } = occurrences(
+    graph,
+    positions ?? [],
+    edges,
+    detailed,
+  );
+  const nodes: Node[] = cards
+    .filter((n) => people.has(n.personId))
     .map((n) => {
-      const p = people.get(n.id)!;
+      const p = people.get(n.personId)!;
       const year =
         p.birthDate?.kind === "exact"
           ? p.birthDate.date.slice(0, 4)
@@ -152,11 +160,13 @@ export default function Tree({
         id: n.id,
         position: { x: n.x, y: n.y },
         data: {
+          personId: n.personId,
           label: (
             <>
               {detailed && <Portrait p={p} label={label(p)} s={s} />}
               <b title={label(p)}>{label(p)}</b>
-              {labels[n.id] && <small>{labels[n.id]}</small>}
+              {n.id !== n.personId && <small>↗ {t("samePerson")}</small>}
+              {labels[p.id] && <small>{labels[p.id]}</small>}
               {detailed && year && (
                 <small>
                   {year}
@@ -210,11 +220,17 @@ export default function Tree({
         {positions ? (
           <ReactFlow
             nodes={nodes}
-            edges={edges}
+            edges={links}
+            onInit={ready}
             fitView
             nodesDraggable={false}
             nodesConnectable={false}
-            onNodeClick={(_, node) => choose(node.id)}
+            onNodeClick={(_, node) => {
+              const id = String(node.data.personId);
+              choose(id);
+              if (id !== node.id)
+                void flow?.fitView({ nodes: [{ id }], maxZoom: 1 });
+            }}
             minZoom={0.05}
             preventScrolling={false}
           >
@@ -231,11 +247,13 @@ export default function Tree({
           <Export
             s={s}
             revision={graph.revision ?? ""}
-            nodes={positions.map((n) => ({
+            nodes={cards.map((n) => ({
               ...n,
-              name: label(people.get(n.id)!),
+              name:
+                label(people.get(n.personId)!) +
+                (n.id === n.personId ? "" : " ↗ " + t("samePerson")),
             }))}
-            edges={edges.map((e) => ({
+            edges={links.map((e) => ({
               source: e.source,
               target: e.target,
               label: String(e.label),

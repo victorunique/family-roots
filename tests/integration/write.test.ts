@@ -66,3 +66,47 @@ test("D1 atomic setup, projection, revision, receipt and rollback", async ({
     await db.prepare("SELECT count(*) FROM people").first("count(*)"),
   ).toBe(2);
 });
+test("historical profile rejects stale versions and records rollback as an audited edit", async ({
+  onTestFinished,
+}) => {
+  const { client, keys, dispose } = await harness();
+  onTestFinished(dispose);
+  const a = client(),
+    v = client();
+  await a.login();
+  await v.login(keys.viewer);
+  await a.req(
+    "settings",
+    { nameEn: "Oak", timezone: "UTC" },
+    { method: "PATCH", version: 1 },
+  );
+  const id = (
+    await a.req("people", {
+      nameZh: "林",
+      gender: "female",
+      visibility: { gender: "admin" },
+    })
+  ).data!.id!;
+  const path = "people/" + id;
+  const patch = (version: number, body: unknown) =>
+    a.req(path, body, { method: "PATCH", version });
+  expect(
+    (await patch(1, { nameZh: "新", visibility: { gender: "family" } })).status,
+  ).toBe(200);
+  const changes = async () =>
+    (await a.req("admin/audit?type=person&action=update")).data as unknown as {
+      before_json: string;
+    }[];
+  const {
+    id: oldId,
+    version,
+    ...before
+  } = JSON.parse((await changes())[0]!.before_json);
+  expect(oldId).toBe(id);
+  expect((await v.req(path)).data).toHaveProperty("gender");
+  expect((await patch(version, before)).status).toBe(409);
+  expect((await patch(2, before)).status).toBe(200);
+  expect((await changes()).length).toBe(2);
+  expect((await v.req(path)).data).toMatchObject({ nameZh: "林" });
+  expect((await v.req(path)).data).not.toHaveProperty("gender");
+});
