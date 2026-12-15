@@ -25,7 +25,10 @@
     "test:security": "vitest run tests/security",
     "test:performance": "vitest run tests/performance",
     "test:e2e": "playwright test",
-    "verify": "pnpm config:check && pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm build:demo && pnpm test:coverage && pnpm test:e2e"
+    "verify": "pnpm config:check && pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm build:demo && pnpm test:coverage && pnpm test:e2e",
+    "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "deploy:cloudflare": "node scripts/deploy-cloudflare.mjs",
+    "test:cloudflare": "node scripts/check-cloudflare.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "5.3.2",

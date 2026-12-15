@@ -56,3 +56,10 @@
 - 代际冲突时显示可定位原人物的引用节点。回收站支持逐页勾选与批量永久删除，逐项独立提交，遇到冲突停止。GEDCOM 预览列出新增人物、家庭和关系数，支持别名、婚姻及离婚日期、区间日期。备份导入拒绝缺失或重复的字段权限。历史版本回退测试验证了过期版本冲突、回退后产生新的审计记录，以及重新隐藏性别后 Viewer 无法获取该字段。
 - 已知边界包括浏览器保留输出分卷、恢复任务只支持同一会话重试、GEDCOM 非标准扩展和部分收养关系会产生损失提示。仍需在目标设备上验证多分支布局和大包恢复，独立校对双语称谓。
 - 本次授权范围包含向 GitHub 提交源码。部署、打 Tag 和创建 Release 仍待单独批准。真实 Free 与真机、独立文化审核、家庭 UAT、开源许可和最终签收见 [GA 验收单](ga-checklist.md)。
+
+## 2026-12-15 · Workers Builds 交付补充
+
+- [云端配置指南](cloudflare-setup.zh-CN.md)覆盖 GitHub main 触发、Worker Secrets、D1、R2、限流、部署令牌及自定义域名。默认流程无需本地构建或私有目标文件。
+- 在无 .dev.vars 和 .private/target.json 的干净副本完成冻结锁文件安装、模拟 Workers Builds 的环境变量、实际 Vite 编译与 Wrangler dry run。模拟部署命令核对了先迁移后部署、失败停止、提交和目标变更拒绝。临时本地 D1 首次应用 0001–0005，第二次无待执行迁移。
+- 本地 pnpm verify 通过，18 个 Vitest 文件共 294 项，业务代码行覆盖率 87.59%。Playwright 在三个浏览器引擎共通过 11 项，另有 4 项限速测试按条件跳过。新增验证见 tests/unit/cloudflare.test.ts、tests/e2e/credentials.spec.ts 和 scripts/check-cloudflare.mjs。
+- 真实 GitHub 触发、平台安装、构建令牌权限、远程迁移、R2 读写、域名和首次登录仍需在部署者的独立账户手工核对。没有调用远程部署命令。

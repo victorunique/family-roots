@@ -1,3 +1,4 @@
+import { checkMigrations } from "./migrate-cloudflare.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
@@ -9,6 +10,7 @@ assert(!config.routes && !config.workers_dev && !config.preview_urls);
 for (const resource of [...config.d1_databases, ...config.r2_buckets])
   assert(!resource.remote);
 assert(!existsSync(".github/workflows"));
+checkMigrations();
 for (const name of Object.keys(config.vars))
   assert(!/PASSCODE|SECRET/.test(name));
 const ids = new Set(

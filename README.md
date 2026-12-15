@@ -4,7 +4,11 @@
 
 Bilingual, self-hosted family tree for one household. Version 1.0.0 is under review for [manual acceptance](docs/ga-checklist.md). Use fictional records until sign-off.
 
-## Local development
+## Deploy from GitHub
+
+Follow the [Cloudflare dashboard guide](docs/cloudflare-setup.md) to create a rehearsal instance and connect GitHub. Set `pnpm build:cloudflare` and `pnpm deploy:cloudflare` as the platform commands. Cloudflare builds, applies reviewed migrations and deploys every push to `main`. Setup needs no local development tools. Then follow the [acceptance checklist](docs/ga-checklist.md).
+
+## Optional local development
 
 Use Node 24.24.0 and pnpm 10.32.1.
 
@@ -17,7 +21,7 @@ pnpm dev
 
 Open [localhost](http://localhost:5173). Generate credentials once per checkout. The local-only generator writes ignored files `.dev.vars` and `.private/local-access.txt` with user-only permissions. Start with the Admin passcode. The Viewer passcode grants read-only access. Keep the local server on loopback. Local D1 and R2 state lives in .wrangler. Keep this folder private.
 
-Install browser binaries with `pnpm exec playwright install --only-shell chromium firefox webkit`. Run `pnpm verify` for the local suite. Run `pnpm build` before standalone `pnpm test:e2e`. Tests use transient storage and separate credentials. See [test matrix](tests/traceability.json). This checkout contains **local configuration only**. Never deploy its default configuration.
+Install browser binaries with `pnpm exec playwright install --only-shell chromium firefox webkit`. Run `pnpm verify` for the local suite. Run `pnpm build` before standalone `pnpm test:e2e`. Tests use transient storage and separate credentials. See [test matrix](tests/traceability.json). The root wrangler.jsonc uses local placeholders. Workers Builds generates a separate deployment configuration.
 
 MIT. See [dependency notices](docs/third-party.md).
 
@@ -27,4 +31,4 @@ The private application uses a React client and Hono Worker at one origin. D1 st
 
 Run `pnpm build:demo` then `pnpm preview:demo` for the separate fictional demo on port 4173. It has no login, backend bindings or uploads. Reset or reload to discard edits. The private development site stays on port 5173.
 
-Read [Deployment and upgrades](docs/deployment.md), [Data transfer](docs/backup.md) and [Outstanding acceptance](docs/delivery.md) before considering any external installation. The deployment check uses a placeholder configuration and a dry run. Cloud validation and release approval remain open.
+Read [Deployment and upgrades](docs/deployment.md), [Data transfer](docs/backup.md) and [Outstanding acceptance](docs/delivery.md) before considering any external installation. Use `pnpm test:cloudflare` to rehearse builds and migrations locally without modifying cloud resources. Cloud validation and release approval remain open.

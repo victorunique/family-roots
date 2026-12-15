@@ -66,7 +66,8 @@
     "tests": [
       "tests/e2e/family.spec.ts",
       "tests/integration/write.test.ts",
-      "tests/security/auth.test.ts"
+      "tests/security/auth.test.ts",
+      "tests/e2e/credentials.spec.ts"
     ],
     "status": "partial",
     "journeys": ["PRD:E2E-01", "PRD:E2E-02", "TDD:E2E-01", "TDD:E2E-02"],
@@ -839,7 +840,11 @@
   "NFR-MAINT-001": {
     "phase": 1,
     "screensAndCases": "工程检查、UX-28",
-    "tests": ["tests/integration/write.test.ts"],
+    "tests": [
+      "tests/integration/write.test.ts",
+      "tests/unit/cloudflare.test.ts",
+      "scripts/check-cloudflare.mjs"
+    ],
     "status": "partial",
     "journeys": ["PRD:E2E-18", "TDD:E2E-18"],
     "evidence": "docs/delivery.md"
@@ -917,7 +922,8 @@
     "tests": [
       "tests/component/memory.test.tsx",
       "tests/security/auth.test.ts",
-      "tests/unit/exchange.test.ts"
+      "tests/unit/exchange.test.ts",
+      "tests/unit/cloudflare.test.ts"
     ],
     "status": "partial",
     "journeys": ["PRD:E2E-02", "PRD:E2E-13", "TDD:E2E-02", "TDD:E2E-14"],
