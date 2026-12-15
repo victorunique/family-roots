@@ -83,7 +83,8 @@ SELECT name, applied_at FROM d1_migrations ORDER BY id;
 
 4. 到 **Worker → Settings → Domains & Routes → Add → Custom Domain**，只输入 `FR_ORIGIN` 中的主机名，不带协议。Cloudflare 会创建 DNS 记录并签发证书。确认主机名空闲再保存，等待 HTTPS 生效。不要将域名指向 R2。
 5. 访问站点的 `/api/v1/health`，应返回 HTTP 200、`data.status = ok` 和版本号。健康检查只证明 Worker 可访问。在无痕窗口直达 `/tree` 和 `/admin/setup` 应看到登录页。空库首次使用 Admin 口令登录并初始化，用虚构资料核对隐私。退出后用 User 口令登录，确认没有管理入口，无法读取私密内容。退出并刷新应回到登录页。继续完成[手工验收单](ga-checklist.md)。
-6. 再将一个小改动合入 `main`，确认新的提交自动部署、原有记录和附件仍可读取。正式使用前保护 `main` 的写入和合并权限，并复核脚本与迁移变更。能写入该分支的人可改变远程构建和运行代码。
+6. 保留默认的全部路径触发设置，向 `main` 推送一次文档修改。记下 GitHub 提交 SHA，在构建历史中找到相同 SHA 的自动构建，确认部署成功且对应版本已成为 **Active Deployment**。仅修改文档时，健康检查返回的应用版本号可能保持不变。
+7. 再次登录，确认原有记录和附件仍可读取。正式使用前保护 `main` 的写入和合并权限，并复核脚本与迁移变更。能写入该分支的人可改变远程构建和运行代码。
 
 ## 5. 故障排查
 
