@@ -138,7 +138,7 @@ export default function Tree({
   centre,
   label,
   select,
-  mode,
+  mode: _mode,
   onAddRelative,
   onConnectPeople,
   onEditRelation,
@@ -153,7 +153,7 @@ export default function Tree({
   centre: (id: string) => void;
   label: (p: Person) => string;
   select: (a: string, b: string) => void;
-  mode: string;
+  mode?: string;
   onAddRelative?: ((person: Person, role: RelativeRole) => void) | undefined;
   onConnectPeople?:
     ((source: Person, target: Person, role: RelativeRole) => void) | undefined;
@@ -164,9 +164,9 @@ export default function Tree({
 }) {
   const { t } = useTranslation();
   const [flow, ready] = useState<ReactFlowInstance>();
-  const centred = mode === "centred";
+  const centred = true;
   const [folded, fold] = useState(new Set<string>());
-  const [depth, setDepth] = useState(centred ? 1 : 2);
+  const [depth, setDepth] = useState(2);
   const [detailed, show] = useState(false);
   const [selected, choose] = useState(focus);
   const [selectedEdgeId, setSelectedEdgeId] = useState("");
@@ -177,6 +177,9 @@ export default function Tree({
   const [ab, setAb] = useState<[string, string]>(["", ""]);
   const [customPositions, setCustomPositions] =
     useState<PositionMap>(loadSavedPositions);
+  const [measured, setMeasured] = useState<
+    Record<string, { width: number; height: number }>
+  >({});
   const [positions, place] = useState<
     { id: string; x: number; y: number }[] | null
   >();
@@ -243,7 +246,6 @@ export default function Tree({
   }, [visible, selected, focus]);
 
   useEffect(() => {
-    place(undefined);
     const worker = new Worker(new URL("./layout.worker.ts", import.meta.url), {
       type: "module",
     });
@@ -417,10 +419,12 @@ export default function Tree({
           : undefined,
         onToggleFold: toggleFold,
       };
+      const m = measured[n.id];
       return {
         id: n.id,
         type: "family",
         position: custom ? { x: custom.x, y: custom.y } : { x: n.x, y: n.y },
+        ...(m ? { measured: m } : {}),
         initialWidth: detailed ? 248 : 204,
         initialHeight: detailed ? 116 : 84,
         data,
@@ -582,9 +586,31 @@ export default function Tree({
             }}
             onNodesChange={(changes) => {
               let nextPositions: PositionMap | null = null;
+              let nextMeasured: Record<
+                string,
+                { width: number; height: number }
+              > | null = null;
               let shouldPersist = false;
               for (const change of changes) {
-                if (change.type === "position" && change.position) {
+                if (
+                  change.type === "dimensions" &&
+                  change.dimensions &&
+                  change.dimensions.width > 0 &&
+                  change.dimensions.height > 0
+                ) {
+                  const prev = measured[change.id];
+                  if (
+                    !prev ||
+                    prev.width !== change.dimensions.width ||
+                    prev.height !== change.dimensions.height
+                  ) {
+                    nextMeasured = nextMeasured ?? { ...measured };
+                    nextMeasured[change.id] = {
+                      width: change.dimensions.width,
+                      height: change.dimensions.height,
+                    };
+                  }
+                } else if (change.type === "position" && change.position) {
                   nextPositions = nextPositions ?? { ...customPositions };
                   nextPositions[change.id] = {
                     x: Math.round(change.position.x),
@@ -596,6 +622,7 @@ export default function Tree({
                   if (card) handleNodeSelect(card.personId);
                 }
               }
+              if (nextMeasured) setMeasured(nextMeasured);
               if (nextPositions) {
                 setCustomPositions(nextPositions);
                 if (shouldPersist) savePositions(nextPositions);

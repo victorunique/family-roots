@@ -42,6 +42,7 @@ vi.mock("@xyflow/react", () => ({
       id: string;
       type?: string;
       position: { x: number; y: number };
+      measured?: { width?: number; height?: number };
       data: Record<string, unknown>;
     }[];
     edges: { id: string; type?: string; data?: Record<string, unknown> }[];
@@ -83,6 +84,9 @@ vi.mock("@xyflow/react", () => ({
             data-testid={"node" + n.id}
             data-x={n.position.x}
             data-y={n.position.y}
+            data-measured={
+              n.measured ? `${n.measured.width}x${n.measured.height}` : ""
+            }
             onClick={(e) => onNodeClick(e, n)}
           >
             {Custom ? <Custom data={n.data} /> : String(n.data.name ?? n.id)}
@@ -113,6 +117,21 @@ vi.mock("@xyflow/react", () => ({
           </div>
         );
       })}
+      <button
+        type="button"
+        data-testid="mock-measure-b"
+        onClick={() =>
+          onNodesChange?.([
+            {
+              type: "dimensions",
+              id: "B",
+              dimensions: { width: 204, height: 84 },
+            },
+          ])
+        }
+      >
+        measure
+      </button>
       <button
         type="button"
         data-testid="mock-drag-b"
@@ -299,7 +318,15 @@ test("node drag persists position, auto-layout resets, connect infers role, and 
   const click = async (text: string) =>
     fireEvent.click(await screen.findByText(text));
 
+  // Dimensions reported by ReactFlow stay preserved across re-renders (preventing missing edges)
+  fireEvent.click(await screen.findByTestId("mock-measure-b"));
+  expect(screen.getByTestId("nodeB").getAttribute("data-measured")).toBe(
+    "204x84",
+  );
   fireEvent.click(await screen.findByTestId("nodeC"));
+  expect(screen.getByTestId("nodeB").getAttribute("data-measured")).toBe(
+    "204x84",
+  );
   await click("Set as focus person");
   await click("View relationship");
   expect(centre).toHaveBeenCalledWith("C");

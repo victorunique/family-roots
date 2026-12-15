@@ -56,12 +56,9 @@ test("build a branch from the tree and connect an independent person from the ad
     await name("Fern");
     await button("Save").click();
     await expect(nodes).toHaveCount(3);
-    await button("Person-centred").click();
+    await expect(button("Person-centred")).toHaveCount(0);
+    await expect(button("Vertical")).toHaveAttribute("aria-pressed", "true");
     const june = nodes.filter({ hasText: "June Oak" });
-    await expect(button("Person-centred")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
     await expect(june).toBeVisible();
     await june.click();
     await expect(page.locator(".tree-inspector")).toContainText("June Oak");
@@ -229,6 +226,73 @@ test("mobile list, optional People link and private sibling", async ({
     await link("Family tree").click();
     await button("Vertical").click();
     await expect(page.locator(".react-flow__node")).toHaveCount(2);
+  } finally {
+    await runtime.mf.dispose();
+  }
+});
+
+test("all five edges remain visible when linking two children to both parents and interacting", async ({
+  page,
+}) => {
+  const runtime = await start(true);
+  try {
+    const { button, env } = await emptyTree(page, runtime);
+    const nodes = page.locator(".react-flow__node");
+    const dialog = page.getByRole("dialog");
+
+    const addNew = async (
+      anchor: string,
+      roleLabel: string,
+      given: string,
+      surname: string,
+    ) => {
+      await nodes.filter({ hasText: anchor }).first().click();
+      await page
+        .getByRole("button", { name: `${roleLabel} (${anchor})` })
+        .click();
+      await page.getByLabel("Given name(s)", { exact: true }).fill(given);
+      await page.getByLabel("Surname", { exact: true }).fill(surname);
+      await button("Save").click();
+      await expect(dialog).toHaveCount(0);
+    };
+
+    const linkExisting = async (
+      anchor: string,
+      roleLabel: string,
+      target: string,
+    ) => {
+      await nodes.filter({ hasText: anchor }).first().click();
+      await page
+        .getByRole("button", { name: `${roleLabel} (${anchor})` })
+        .click();
+      await button("Link existing person").click();
+      const sel = dialog.getByRole("combobox", { name: "Person", exact: true });
+      const optLabel = await sel
+        .locator("option")
+        .filter({ hasText: target })
+        .first()
+        .innerText();
+      await sel.selectOption({ label: optLabel });
+      await button("Save").click();
+      await expect(dialog).toHaveCount(0);
+    };
+
+    await addNew("Robin Oak", "Add spouse or partner", "Haiying", "Mao");
+    await addNew("Robin Oak", "Add child", "Angela", "Oak");
+    await linkExisting("Haiying Mao", "Add child", "Angela Oak");
+    await addNew("Robin Oak", "Add child", "Alfie", "Oak");
+    await linkExisting("Haiying Mao", "Add child", "Alfie Oak");
+
+    await expect(nodes).toHaveCount(4);
+    await expect(page.locator(".react-flow__edge")).toHaveCount(5);
+
+    // Click child node to trigger controlled re-render; all 5 edges must remain visible
+    await nodes.filter({ hasText: "Angela Oak" }).click();
+    await expect(page.locator(".react-flow__edge")).toHaveCount(5);
+    await expect(page.locator(".react-flow__edge-path")).toHaveCount(5);
+    expect(
+      await env.DB.prepare("SELECT count(*) FROM relations").first("count(*)"),
+    ).toBe(5);
   } finally {
     await runtime.mf.dispose();
   }

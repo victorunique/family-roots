@@ -722,7 +722,7 @@ function TreePage({
         }}
       />
       <div className="segmented" role="group" aria-label={t("tree")}>
-        {["vertical", "centred", "list"].map((k) => (
+        {["vertical", "list"].map((k) => (
           <button
             key={k}
             type="button"
