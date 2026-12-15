@@ -5,8 +5,8 @@ import type { Person } from "../../packages/domain";
 function make(route: string, sex: string, years: number[] = []): Graph {
   const people = Array.from(sex, (s, i): Person => ({
     id: String(i),
-    nameEn: "P" + i,
-    nameZh: "",
+    givenNames: "P" + i,
+    surname: "Smith",
     version: 1,
     gender: s === "m" ? "male" : s === "f" ? "female" : "unknown",
     ...(years[i] ? { birthDate: { kind: "year", year: years[i] } } : {}),

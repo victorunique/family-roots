@@ -25,12 +25,12 @@ const s = {
 };
 const p = {
   id: crypto.randomUUID(),
-  nameEn: "Oak",
-  nameZh: "",
+  givenNames: "Oak",
+  surname: "Smith",
   version: 1,
   birthDate: { kind: "month_day" as const, month: 2, day: 29 },
 };
-const c = { s, people: [p], label: () => p.nameEn, zone: "UTC" };
+const c = { s, people: [p], label: () => p.givenNames, zone: "UTC" };
 const media = {
   ...memoryInput.parse({ kind: "media", avatar: true, people: [p.id] }),
   id: crypto.randomUUID(),

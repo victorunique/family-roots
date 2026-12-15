@@ -37,10 +37,10 @@ test("five viewers and two administrators on local D1", async ({
   ]!;
   console.log("35 local reads p95 ms", p95);
   expect(p95).toBeLessThan(800);
-  const change = (x: typeof a, nameEn: string) =>
+  const change = (x: typeof a, givenNames: string) =>
     x.req(
       "people/" + people[0]!.id,
-      { nameEn },
+      { givenNames },
       { method: "PATCH", version: 1 },
     );
   const results = await Promise.all([change(a, "Bee"), change(b, "Jay")]);

@@ -1,4 +1,7 @@
-import { appVersion } from "../../../packages/domain/version";
+import {
+  appVersion,
+  backupSchemaVersion,
+} from "../../../packages/domain/version";
 import { useLocation } from "react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -169,7 +172,7 @@ export default function Records({ s }: { s: Session }) {
     )
       return;
     if (prefix === "people") {
-      before.unknown = !before.nameZh && !before.nameEn;
+      before.unknown = !before.givenNames && !before.surname;
       for (const key of Object.keys(current))
         if (!(key in before) && !["id", "version"].includes(key))
           before[key] = null;
@@ -234,11 +237,13 @@ export default function Records({ s }: { s: Session }) {
                     page(0);
                   }}
                 >
-                  {["", "create", "update", "delete"].map((k) => (
-                    <option key={k} value={k}>
-                      {t(k || "all")}
-                    </option>
-                  ))}
+                  {["", "create", "update", "delete", "upgrade", "restore"].map(
+                    (k) => (
+                      <option key={k} value={k}>
+                        {t(k || "all")}
+                      </option>
+                    ),
+                  )}
                 </select>
                 <input
                   type="date"
@@ -370,7 +375,9 @@ export default function Records({ s }: { s: Session }) {
       {(usage.data?.reduce((a, r) => a + r.bytes, 0) ?? 0) >= 6400000000 && (
         <p role="alert">{t("platformWarn")}</p>
       )}
-      <p>FamilyRoots {appVersion} · Schema 1</p>
+      <p>
+        FamilyRoots {appVersion} · Schema {backupSchemaVersion}
+      </p>
       <p>{t("backupReminder")}</p>
       <p>{usage.data?.reduce((a, r) => a + r.bytes, 0)} / 8,000,000,000 B</p>
       <button

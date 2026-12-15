@@ -263,7 +263,7 @@ erDiagram
 | `generations` | id TEXT, state TEXT `staging/active/retired/abandoned`, created_at, retired_at | UUID；最多一个 active；状态只由受控 service 修改 |
 | `instance_state` | singleton INTEGER=1, active_generation TEXT, data_revision INTEGER, graph_revision INTEGER, auth_epoch INTEGER, maintenance_job TEXT NULL | 非备份数据；FK generation；单调版本；维护状态由 job 控制 |
 | `family_settings` | generation PK, family_name_zh/en TEXT, description_zh/en TEXT, timezone TEXT, logo_media_id TEXT?, default_focus_id TEXT?, quota_config_json TEXT, visibility_defaults_json TEXT, initialized INTEGER, version, timestamps | IANA zone；logo/中心必须同 generation；配置不含秘密 |
-| `people` | generation,id, name_zh/en,surname,pinyin,gender,gender_label,birth_date_json,birth_place,life_status,death_date_json,country,city,ancestral_place,bio_zh/en,version,timestamps | gender male/female/other/unknown；life living/deceased/unknown；默认允许未知姓名；头像在 media_links 表 |
+| `people` | generation,id, given_names,surname,gender,gender_label,birth_date_json,birth_place,life_status,death_date_json,country,city,biography,version,timestamps | gender male/female/other/unknown；life living/deceased/unknown；默认允许未知姓名；头像在 media_links 表 |
 | `person_names` | generation,id, person_id, kind=`nickname`, value, locale?, visibility,version,timestamps | 多昵称；索引(generation,person_id,deleted_at) |
 | `parent_edges` | generation,id,parent_id,child_id,kind,status,certainty,start_date_json,end_date_json,visibility,version,timestamps | 有向；self/cycle/active duplicate 禁止；双向遍历索引 |
 | `partner_edges` | generation,id,a_id,b_id,kind,status,certainty,start_date_json,end_date_json,visibility,version,timestamps | a_id<b_id；kind marriage/partnership/unknown；status current/separated/divorced/widowed/ended/unknown；不限制多段历史 |
@@ -316,14 +316,14 @@ CREATE TABLE instance_state (
 CREATE TABLE people (
   generation TEXT NOT NULL REFERENCES generations(id),
   id TEXT NOT NULL,
-  name_zh TEXT, name_en TEXT, surname TEXT, pinyin TEXT,
+  given_names TEXT, surname TEXT,
   gender TEXT NOT NULL DEFAULT 'unknown' CHECK(gender IN ('male','female','other','unknown')),
   gender_label TEXT,
   birth_date_json TEXT CHECK(birth_date_json IS NULL OR json_valid(birth_date_json)),
   birth_place TEXT,
   life_status TEXT NOT NULL DEFAULT 'unknown' CHECK(life_status IN ('living','deceased','unknown')),
   death_date_json TEXT CHECK(death_date_json IS NULL OR json_valid(death_date_json)),
-  country TEXT, city TEXT, ancestral_place TEXT, bio_zh TEXT, bio_en TEXT,
+  country TEXT, city TEXT, biography TEXT,
   version INTEGER NOT NULL DEFAULT 1 CHECK(version>0),
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER,
   PRIMARY KEY(generation,id)
@@ -485,7 +485,7 @@ SELECT EXISTS(SELECT 1 FROM descendants WHERE id=?4) AS would_cycle;
 | 完整备份/导入/恢复 | 否 | 否 | 是 |
 | Secrets 维护 | 否 | 否 | 否 |
 
-`AccessContext` 在 middleware 构造，不接收客户端角色。Repository 查询必须带 generation + role filter，Policy layer 使用显式 DTO 白名单二次投影，不用 `{...row}`。对字段 `family/admin`，缺少 visibility entry 采用 schema 白名单默认。人物 ID、非私密姓名/未知占位、必要可见连接为基本图谱；允许管理员隐藏敏感关系类型/边，但不能把姓名隐式泄漏为 fallback。默认 sensitive 字段为完整生日、去世日期、出生地/城市、祖籍、简介、照片、别称中的私人资料；性别默认 family-visible，Admin 可逐人设置 admin，隐藏后不可用于称谓推断，不从头像猜测。
+`AccessContext` 在 middleware 构造，不接收客户端角色。Repository 查询必须带 generation + role filter，Policy layer 使用显式 DTO 白名单二次投影，不用 `{...row}`。对字段 `family/admin`，缺少 visibility entry 采用 schema 白名单默认。人物 ID、非私密姓名/未知占位、必要可见连接为基本图谱；允许管理员隐藏敏感关系类型/边，但不能把姓名隐式泄漏为 fallback。默认 sensitive 字段为完整生日、去世日期、出生地/城市、简介、照片、别称中的私人资料；性别默认 family-visible，Admin 可逐人设置 admin，隐藏后不可用于称谓推断，不从头像猜测。
 
 建议 `PersonDto` 用缺省字段表示不可用（未知与不可见对 Viewer 统一为不可用），而不是 `hiddenFields:['birthDate']`。不向 Viewer 发送私密记录计数、ID、原始值、内部 visibility map、搜索索引、审计、错误详情。Admin DTO 另含字段可见性编辑元数据。关系级 Admin-only 边整个不返回（端点 ID 不泄漏），称谓引擎不得知道隐藏边是否存在。
 
@@ -594,8 +594,9 @@ interface ApiError {
 
 ```json
 {
-  "nameZh": "林小树",
-  "nameEn": "Robin Lin",
+  "givenNames": "小树",
+  "surname": "林",
+  "biography": "喜欢阅读。Enjoys reading.",
   "gender": "unknown",
   "birthDate": {"kind":"year","year":2015},
   "lifeStatus": "living",
@@ -651,11 +652,11 @@ type Gender = 'male'|'female'|'other'|'unknown';
 type LifeStatus = 'living'|'deceased'|'unknown';
 interface PersonRecord {
   id:string; version:number;
-  nameZh?:string; nameEn?:string; surname?:string; pinyin?:string;
+  givenNames:string; surname?:string;
   gender:Gender; genderLabel?:string; lifeStatus:LifeStatus;
   birthDate?:PartialDate; deathDate?:PartialDate; birthPlace?:string;
-  country?:string; city?:string; ancestralPlace?:string;
-  bioZh?:string; bioEn?:string;
+  country?:string; city?:string;
+  biography?:string;
 }
 interface ParentEdge {
   id:string; parentId:string; childId:string;
@@ -667,13 +668,15 @@ interface ParentEdge {
 }
 ```
 
-`PersonRecord` 是共享领域模型而非直接 Viewer DTO；Viewer DTO 的 gender/lifeStatus 等受限时也可省略。17 项确认字段映射：中文/英文姓名、姓氏、拼音、性别、在世状态、出生日期/地点、去世日期、现居国家/城市、祖籍、个人简介存 people；昵称 person_names；头像/照片集 media_links；家族称谓 kinship_overrides；生肖派生。姓名为空允许显式“未知人物”，不自动生成假名。姓名、昵称建议 200 Unicode code points，地点 300，简介每语 8 KiB；多值昵称建议分页；字段限制是资源防护并在 UI 展示。存原文本，搜索用 Unicode NFKC、大小写折叠、拼音去声调（保留 ü/替代 v 搜索别名）、去首尾空格；不自动简繁转换用户姓名。
+名和姓氏各限 200 个 UTF-16 代码单元，去除首尾空白，普通人物两项均必填。仅显式 unknown=true 时可同时为空。个人简介限 4096，默认 admin。姓氏默认 family，隐藏后 Viewer DTO 省略该字段，格式化和搜索也不能使用。中文界面按姓、名排列，纯汉字连写；英文界面按名、姓排列。其余组合用空格连接。按 NFKC、大小写与重音折叠比较完整姓名提示重复，不自动合并。
+
+迁移 0006 在 people 增加 given_names 和 biography，复用 surname。旧列仅在原数据库结构中保留。family_settings.person_schema 默认 1，初始化、导入或新建空树时写入 2。对已初始化的旧树，GET /api/v1/settings 返回 initialized=false 和 upgradeRequired=true，普通业务请求返回 409。管理员确认并重新认证后，POST /api/v1/admin/upgrade-tree 接收 {"confirm":"NEW_EMPTY_TREE"}，使用现有写入保护原子切换活动代、递增 auth_epoch 和版本号。旧代的历史和媒体通过单独确认的 admin/discard 分批清理。新树不再提供切换入口。
 
 ### 8.2 日期、年龄、生肖
 
 - 日期 exact 为 `YYYY-MM-DD`，支持公历 0001–9999；超出可保存原始 unknown 文本，不伪造 ISO。逐项校验年/月/日和闰年，不用 JS Date 自动归一化（如 2 月 30 日）；实现纯 LocalDate 比较、addDays、yearsBetween，UTC timestamp 仅用于系统事件。`month_day` 用闰年验证 02-29；范围 from/to 是明确下界/上界，approximate 不隐式规定 ±N 年，用户可提供区间或保留原始未知。
 - `dateBounds` 将 exact 映射同日，month 映射月初/月末，year 映射年初/末；这些边界仅为不确定性计算，不显示成实际日期。`month_day`/unknown 不提供年份边界。年龄：以实例 IANA timezone 的当前 LocalDate 或死亡日期为终点，比较生日是否已过；不完整日期组合求 min/max，无法确定返回 unknown；已故不按今天算年龄；状态 unknown 不武断给出在世年龄（可显示出生年或“若在世”限定）。
-- 生肖采用农历春节（不是立春）切换。优先使用经校验、可再分发的有限春节日期表（拟定 1900–2100，具体覆盖经许可和对照测试锁定）；按范围跨过春节返回候选，超范围/年份未知返回 unknown；不直接用公历年 `%12`。农历历史边界用已核实 fixtures，避免依赖各浏览器 `Intl` 农历实现一致性。拼音库只为建议，姓名多音字手工确认；称谓规则使用人工校对 tone-marked pinyin。
+- 生肖采用农历春节（不是立春）切换。优先使用经校验、可再分发的有限春节日期表（拟定 1900–2100，具体覆盖经许可和对照测试锁定）；按范围跨过春节返回候选，超范围/年份未知返回 unknown；不直接用公历年 `%12`。农历历史边界用已核实 fixtures，避免依赖各浏览器 `Intl` 农历实现一致性。称谓规则使用人工校对 tone-marked pinyin。
 - 日期缺少长幼证据时返回 unknown；仅当 A 最晚生日早于 B 最早生日才能确定 A older；同生日不等于已知同龄顺序。直接独立 `relative_order` 与日期矛盾时提示 Admin，计算标 ambiguity；不得使用 ID、创建顺序推断长幼。
 
 ### 8.3 关系管理与图完整性
@@ -684,7 +687,7 @@ Sibling assertion 是独立证据，不生成未知父母作为已确认血缘�
 
 ### 8.4 搜索和分页
 
-1,000 人内优先在已授权 graph DTO 上建立内存 search index（名字/昵称/姓氏/拼音，支持子串、前缀、无声调），排序 exact > prefix > contains > 稳定 locale compare/id；不依赖远程搜索。输入 debounce 120–180 ms，任务可取消，显示同名区分信息仅来自可见字段。较大数据从 `/people` keyset 分页按授权 field filter 查询；API 查询不能截断多字节搜索词为错误字符，也不能将 hidden name 放入 FTS；搜索结果 total 仅可见集合，或省略 total。branch filter 基于授权边的可达集合，超预算提示缩小范围。
+1,000 人内优先在已授权 graph DTO 上建立内存 search index（名、姓、两种姓名顺序和昵称，支持子串、前缀和重音折叠），排序 exact > prefix > contains > 稳定 locale compare/id；不依赖远程搜索。输入 debounce 120–180 ms，任务可取消，显示同名区分信息仅来自可见字段。较大数据从 `/people` keyset 分页按授权 field filter 查询；API 查询不能截断多字节搜索词为错误字符，也不能将 hidden name 放入 FTS；搜索结果 total 仅可见集合，或省略 total。branch filter 基于授权边的可达集合，超预算提示缩小范围。
 
 ## 9. 双语亲属称谓引擎
 
@@ -936,7 +939,7 @@ interface LayoutResult {
 
 ### 11.1 i18n
 
-`packages/i18n/{zh-CN,en-GB}/` 按 namespace 分 auth、common、people、tree、kinship、events、stories、admin、errors。界面单语言；称谓查询并列中文、拼音、英文和双语解释。所有正式字符串（aria-label、toast、空/错误、图例、打印、备份预览）以稳定 key 管理；CI-free 本地 `pnpm verify` 检查 key 集合、插值变量和 plural forms 一致。用户输入不自动翻译，缺某语言时显示原文及标签；中文优先中文姓名，否则英文姓名，英文反之。`Intl.DateTimeFormat`/`Intl.NumberFormat`/`Intl.Collator` 格式化；日期不完整按精度模板而非制造 Date；语言偏好顺序显式设备设置 > 浏览器匹配 zh/en > en-GB。`document.documentElement.lang` 与界面同步，双语局部 `lang` 标注。
+`packages/i18n/{zh-CN,en-GB}/` 按 namespace 分 auth、common、people、tree、kinship、events、stories、admin、errors。界面单语言；称谓查询并列中文、拼音、英文和双语解释。所有正式字符串（aria-label、toast、空/错误、图例、打印、备份预览）以稳定 key 管理；CI-free 本地 `pnpm verify` 检查 key 集合、插值变量和 plural forms 一致。用户输入不自动翻译，缺某语言时显示原文及标签；姓名由授权可见的字段按界面语言排列，详见 §8.1。`Intl.DateTimeFormat`/`Intl.NumberFormat`/`Intl.Collator` 格式化；日期不完整按精度模板而非制造 Date；语言偏好顺序显式设备设置 > 浏览器匹配 zh/en > en-GB。`document.documentElement.lang` 与界面同步，双语局部 `lang` 标注。
 
 ### 11.2 Design system（拟定）
 
@@ -1062,31 +1065,27 @@ sort by local day, source priority, id; deduplicate same source fact
 ```json
 {
   "format":"familyroots-backup",
-  "formatVersion":1,
+  "schemaVersion":2,
   "appVersion":"1.0.0",
-  "dataSchemaVersion":1,
   "backupId":"10000000-0000-4000-8000-000000000099",
-  "createdAt":"2026-12-14T10:00:00Z",
+  "generatedAt":"2026-12-14T10:00:00Z",
   "encoding":"json",
-  "scope":"full",
-  "sections":[{"name":"people","rows":1000}],
-  "entries":[{"path":"data.json","bytes":1234,"sha256":"<64 lowercase hex characters>"}],
-  "media":[{"id":"<uuid>","path":"media/<uuid>.jpg","bytes":1234,"sha256":"<64 lowercase hex characters>"}],
-  "archive":{"kind":"single-zip","parts":1}
+  "counts":{"people":1000},
+  "files":[{"name":"people.json","size":1234,"sha":"<base64url SHA-256>"}],
+  "part":1,
+  "total":1
 }
 ```
 
-此 JSON 为字段示例（占位 hash/ID 非有效文件）。正式 manifest 记录每一个必要 entry、大小、SHA-256、实体数量、逻辑 media→文件映射（允许多个 media 引用同一文件）、所有分卷编号及全局 backupId；manifest 本身不包含自己的 hash 以免循环，导入验证每项与外部文件匹配。checksum 检测损坏，不证明来源可信，所有导入仍按不可信数据校验。归档禁止放真实域名、账户 ID、访问密钥。下载前提示备份含私人信息、需要自行安全保存/加密；不把备份自动上传到外部服务。
+示例省略其余表和文件，完整清单包含全部表计数和当前分卷的文件摘要。仅支持 Schema 2。Schema 1 在归档解析和导入接口均返回 OLD_BACKUP。SHA-256 用于校验完整性，无法证明来源。
 
 ### 15.2 JSON 与 CSV 格式
 
-JSON `data.json` 对象按 section 分组：settings、people、person_names、parent_edges、partner_edges、sibling_assertions、relative_order、field_visibility、events、event_people、stories、story_people、media、media_links、kinship_overrides、audit_log、audit_subjects、audit_media_refs、trash_entries。完整数据 schema 由 Zod/JSON Schema 描述、版本化；稳定 ID、日期结构保留、JSON UTF-8。大数据以流式生成数组或分片（manifest sections 支持 `data/people-0001.json` 等），避免一次全内存，禁止把巨大 D1 原始 SQL dump 当业务备份。
-
-CSV 使用相同 section 多表 `tables/<section>.csv`，每表明确列和顺序、UTF-8、RFC 4180 引号/CRLF 规则（接受 LF），无损 Unicode。ID 与关联关系不变，日期对象和多值字段按 canonical JSON 编码。机器备份定义可逆的 typed-cell 编码：NULL 使用 `N:`，所有非 NULL 文本/标量/JSON 使用 `V:` + 对应 schema 的原始值（字符串原样，数值十进制，布尔 `true/false`，JSON canonical）。空字符串是 `V:`，不是 NULL；用户原始 `N:`、`V:`、单引号等仍无损。所有数据 cell 以 N/V 字母开头，避免 spreadsheet 公式执行及日期/数字自动转换。用户可读批量模板另提供普通表头和文本数据格式，公式风险值用独立 escape marker/规则（如 `T:` 前缀且 schema 标注），导入 UI 明确模式，不擅自剥离单引号。CSV manifest 指定 `cellCodec=fr-v1`，不混用第三方 CSV。提供单表 people/relations 模板及字段字典，批量导入支持用户编辑后的普通 CSV（解析为纯文字，禁止公式执行；导出再次安全编码）。
+JSON 和 CSV 每个业务表一个文件，超大表按整行分片，分片连续编号。人物表的列顺序和权限校验由 packages/exchange/model.ts 定义，字段权限须完整且唯一。CSV 使用 UTF-8 BOM、CRLF，空值为 N:，其余单元格为 V: 加 JSON 字面量。
 
 | 表例 | 字段示例 | 原始值及编码 |
 | --- | --- | --- |
-| people.csv | id,name_zh,birth_date_json | UUID→V:uuid；空姓名→V:；缺姓名→N:；日期 JSON→V:{...} |
+| people.csv | id,given_names,surname,biography | 未知姓名两项均为 V:""，空简介可为 N: |
 | parent_edges.csv | id,parent_id,child_id,kind,visibility | 同 ID 关系；kind=V:adoptive |
 | field_visibility.csv | resource_type,resource_id,field_key,visibility | 明确原字段与可见性 |
 | media.csv / media_links.csv | id,archive_path,sha256,resource_id,... | 逻辑 ID、哈希，不含 R2 key |
@@ -1099,7 +1098,7 @@ JSON/CSV 完整备份目标语义等价；测试包含 `=SUM(...)`、`+`、`-`�
 
 | GEDCOM | FamilyRoots | 边界 |
 | --- | --- | --- |
-| INDI / NAME / GIVN / SURN | people、surname、可用名字 | 保留 Unicode；多个名字不无声丢弃，报告映射 |
+| INDI / NAME / GIVN / SURN | given_names、surname | 优先 GIVN 和 SURN，再解析明确的斜线分隔格式。无法拆分时登记未知人物，将原名存为私密别名并警告 |
 | SEX | gender 映射/unknown | GEDCOM 7 SEX 表示出生时生理性别，不等同用户 gender identity；未知/其他或不适合映射时保留损失报告，不伪造性别 |
 | BIRT / DEAT DATE/PLAC | PartialDate、出生/去世状态 | ABT/BEF/AFT/BET/FROM/TO 等支持可表达区间；无法可靠归一化保留 original，报告限制；不自动将无 DEAT 认定在世 |
 | FAM HUSB/WIFE / FAMS | partner/family evidence | 角色不是可靠性别证据；不能凭 FAM 断言婚姻，依据 MARR 等证据和版本语义 |
@@ -1239,7 +1238,7 @@ Migration 创建空 active generation、`instance_state`、默认 `family_settin
 | --- | --- | --- |
 | 数据规模 | 1,000 人，约1,500–2,500 边，20代以上，复杂关系、多路径、断开分支 | seed deterministic RNG，保存 fixture seed/sha256 |
 | 登录后可操作首屏 | 桌面 p95 ≤3s，移动 p95 ≤5s | cold cache，10Mbps、100ms RTT，真实同级部署，首屏 ready 标记 |
-| 搜索 | 已加载授权图 p95 ≤300ms | 从输入到结果渲染，混合中文/拼音/英文 |
+| 搜索 | 已加载授权图 p95 ≤300ms | 从输入到结果渲染，混合中文/昵称/英文 |
 | 称谓 | 普通 p95 ≤500ms；复杂 ≤2s 或可取消进度 | worker task 端到端时间，覆盖多路径/预算 |
 | 图谱交互 | 目标≥30fps，不持续主线程阻塞 | 真实设备 pan/zoom，长任务、帧时间记录 |
 | 普通 API | p95 ≤800ms（不含媒体/批量）；Free CPU 限制满足 | 真实测试 Worker，5 concurrent viewers + 2 admins；记录 CPU/wall/errors |
@@ -1308,7 +1307,7 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 
 ### 20.2 Fixture 与数据验证
 
-- `fixtures/family.ts`：虚构多代家庭，覆盖父/母系、姓名双语、同名、收养、继亲、历史伴侣、缺失日期、不同可见性。照片/PDF 自制或许可允许再分发。
+- `fixtures/family.ts`：虚构多代家庭，覆盖父/母系、跨语言姓名、同名、收养、继亲、历史伴侣、缺失日期、不同可见性。照片/PDF 自制或许可允许再分发。
 - `fixtures/kinship`：≥200 directed golden cases，按 §9.6 分类，包含反向和证据路径；文化审核标注规则版本、预期依据。
 - `fixtures/performance`：1,000 人、20+代、1,500–2,500 边，谱系坍缩、多重伴侣、断开分支；生成器稳定 seed，DAG 校验后导入。
 - `fixtures/exchange`：GEDCOM 5.5.1/7.0 双版本（单亲/多婚姻/收养/缺失日期/多语言），JSON/CSV 全量业务包、media 哈希、分卷、损坏包和攻击样例。
@@ -1321,7 +1320,7 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 | E2E-01 | 登录/退出/Remember me/轮换 | 角色、24h/30d、无账号、过期/撤销、旧会话失败 |
 | E2E-02 | Viewer 访问控制 | 无编辑、构造 API 403、媒体/字段 404 或过滤 |
 | E2E-03 | Admin 初始化 | 空家谱、家庭设置、首位人物，Viewer 未初始化提示 |
-| E2E-04 | 人物 CRUD/搜索 | 17 字段、unknown/partial date、同名、拼音、生肖 |
+| E2E-04 | 人物 CRUD/搜索 | 名和姓必填、姓名未知、部分日期、同名、混合语言简介、生肖 |
 | E2E-05 | 复杂关系 | 收养、继亲、half sibling、再婚、同性伴侣、循环拒绝 |
 | E2E-06 | 图谱 | 垂直/人物中心/移动列表，展开、缩放、focus 记忆，重复节点 |
 | E2E-07 | 双向称谓 | A/B、交换、中文拼音英文、路径、ambiguous、家庭覆盖 |
@@ -1408,7 +1407,7 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 
 ### 21.3 Migration 与升级
 
-版本化 SQL `0001_core.sql`、`0002_family.sql`、`0003_graph.sql`、`0004_memories.sql`、`0005_transfer.sql` 等按实现顺序追加，不重写已应用 migration。空库初始化和旧版本升级均测试；每次 migration 检查 FK、unique、active state、数据格式版本、索引及预期 row counts，禁止生产直接运行本地 seed/reset。大变更采用 expand→migrate→contract（先增加兼容字段/索引，再分批回填，最后经发布验证移除旧结构），Worker 新旧版本需兼容部署窗口；不可逆步骤必须在手动完整备份与测试恢复后执行。
+版本化 SQL `0001_core.sql`、`0002_family.sql`、`0003_graph.sql`、`0004_memories.sql`、`0005_transfer.sql`、`0006_person_fields.sql` 按实现顺序追加，不重写已应用 migration。空库初始化和旧版本升级均测试；每次 migration 检查 FK、unique、active state、数据格式版本、索引及预期 row counts，禁止生产直接运行本地 seed/reset。大变更采用 expand→migrate→contract（先增加兼容字段/索引，再分批回填，最后经发布验证移除旧结构），Worker 新旧版本需兼容部署窗口；不可逆步骤必须在手动完整备份与测试恢复后执行。
 
 回滚区分 Worker bundle 和 D1 schema：回滚代码不会自动回滚数据库；若 migration 不向后兼容，优先修复前滚或在新实例从完整备份恢复。D1 Time Travel 仅平台 DB 状态，不同时恢复 R2，因此不能直接认为家谱已恢复；必须核对媒体与 auth/session（恢复旧 D1 后强制轮换 AUTH_VERSION/CSRF secret、撤销会话），必要时使用应用备份。维护手册涵盖容量、Passcode 轮换、域名迁移、R2 清理、日志审查及事故处理。
 

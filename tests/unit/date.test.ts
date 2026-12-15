@@ -54,7 +54,7 @@ test("Gregorian precision, leap days, local age and lunar boundary", () => {
 });
 test("normalisation, accent folding and subgraphs", () => {
   const { people, edges } = fixture();
-  const p = { ...people[0]!, nicknames: ["June"], pinyin: "Lǚ Yáng" };
+  const p = { ...people[0]!, nicknames: ["June"], givenNames: "Lǚ Yáng" };
   expect(search([p], "LV yang")).toHaveLength(1);
   expect(search([p], "ün")).toHaveLength(0);
   expect(search([p], "june")).toHaveLength(1);

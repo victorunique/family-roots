@@ -23,15 +23,16 @@ test("restore a complete archive into an independent empty instance", async ({
   );
   const x = (
     await a.req("people", {
-      nameEn: "=X",
-      nameZh: "秋",
-      bioZh: "行一\n行二",
+      givenNames: "=X",
+      surname: "秋",
+      biography: "行一\n行二",
       gender: "male",
       visibility: { gender: "admin" },
       nicknames: ["叶"],
     })
   ).data!.id!;
-  const y = (await a.req("people", { nameEn: "O" })).data!.id!;
+  const y = (await a.req("people", { givenNames: "O", surname: "Oak" })).data!
+    .id!;
   await a.req("relationships", {
     type: "parent",
     kind: "biological",
@@ -78,7 +79,10 @@ test("restore a complete archive into an independent empty instance", async ({
     expect((await unpack(parts)).d).toEqual(d);
     await expect(unpack(parts.slice(1))).rejects.toThrow();
   }
-  const meta = { schemaVersion: 1, counts: counts(d) };
+  const meta = { schemaVersion: 2, counts: counts(d) };
+  expect(
+    (await b.req("admin/import", { ...meta, schemaVersion: 1 })).error?.code,
+  ).toBe("OLD_BACKUP");
   expect((await b.req("admin/import", meta)).status).toBe(403);
   await b.req("auth/reconfirm", { passcode: target.keys.admin });
   expect(

@@ -17,6 +17,7 @@ import {
   settingsInput,
   personInput,
 } from "../../../packages/domain";
+import { displayName, sameName } from "../../../packages/domain/graph";
 import { api, Failure } from "./api";
 import { Grove } from "./Grove";
 export function ErrorBox({ error }: { error: unknown }) {
@@ -126,8 +127,8 @@ export function Login({
   );
 }
 export const blank: PersonInput = {
-  nameZh: "",
-  nameEn: "",
+  givenNames: "",
+  surname: "",
   gender: "unknown",
   unknown: false,
   visibility: { gender: "family" },
@@ -135,17 +136,22 @@ export const blank: PersonInput = {
 export function PersonFields({
   value: p,
   set,
+  optional = false,
 }: {
+  optional?: boolean;
   value: PersonInput;
   set: (v: PersonInput) => void;
 }) {
   const { t } = useTranslation();
   return (
     <>
-      {(["nameZh", "nameEn"] as const).map((key) => (
+      {(["givenNames", "surname"] as const).map((key) => (
         <label key={key}>
           {t(key)}
           <input
+            required={
+              !p.unknown && (!optional || !!(p.givenNames || p.surname))
+            }
             disabled={p.unknown}
             maxLength={200}
             value={p[key]}
@@ -156,9 +162,31 @@ export function PersonFields({
       <label className="check">
         <input
           type="checkbox"
+          disabled={p.unknown}
+          checked={p.visibility.surname === "admin"}
+          onChange={(e) =>
+            set({
+              ...p,
+              visibility: {
+                ...p.visibility,
+                surname: e.target.checked ? "admin" : "family",
+              },
+            })
+          }
+        />
+        {t("protectSurname")}
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
           checked={p.unknown}
           onChange={(e) =>
-            set({ ...p, unknown: e.target.checked, nameZh: "", nameEn: "" })
+            set({
+              ...p,
+              unknown: e.target.checked,
+              givenNames: "",
+              surname: "",
+            })
           }
         />
         {t("unnamed")}
@@ -213,14 +241,19 @@ export function Editor({
   person?: Person;
   existing?: Person[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const setup = !settings.initialized;
   const options = useMemories(session, !adding && !setup);
   const [step, go] = useState(adding ? 3 : 1);
   const [p, set] = useState<PersonInput>(() => {
       if (!person) return blank;
       const { id: _id, version: _v, ...attrs } = person;
-      return { ...blank, ...attrs, unknown: !attrs.nameZh && !attrs.nameEn };
+      return {
+        ...blank,
+        ...attrs,
+        surname: attrs.surname ?? "",
+        unknown: !attrs.givenNames && !attrs.surname,
+      };
     }),
     [focus, focusFirst] = useState(true);
   const [s, change] = useState({
@@ -248,7 +281,7 @@ export function Editor({
       go(step + 1);
       return;
     }
-    const create = adding || p.unknown || p.nameZh || p.nameEn;
+    const create = adding || p.unknown || p.givenNames || p.surname;
     if (create && !personInput.safeParse(p).success) {
       setError(new Failure("INVALID_INPUT"));
       return;
@@ -256,11 +289,7 @@ export function Editor({
     if (
       adding &&
       !person &&
-      existing.some(
-        (x) =>
-          (p.nameEn && x.nameEn === p.nameEn) ||
-          (p.nameZh && x.nameZh === p.nameZh),
-      ) &&
+      existing.some((x) => sameName(p, x)) &&
       !window.confirm(t("duplicate"))
     )
       return;
@@ -341,7 +370,7 @@ export function Editor({
                     <option value="">—</option>
                     {existing.map((x) => (
                       <option key={x.id} value={x.id}>
-                        {x.nameZh || x.nameEn || t("relative")} ·{" "}
+                        {displayName(x, i18n.language) || t("relative")} ·{" "}
                         {x.id.slice(-5)}
                       </option>
                     ))}
@@ -396,9 +425,9 @@ export function Editor({
                 <p>{t("later")}</p>
               </>
             )}
-            <PersonFields value={p} set={set} />
+            <PersonFields optional={setup} value={p} set={set} />
             {adding && <Details value={p} set={set} />}
-            {setup && Boolean(p.nameZh || p.nameEn || p.unknown) && (
+            {setup && Boolean(p.givenNames || p.surname || p.unknown) && (
               <label className="check">
                 <input
                   type="checkbox"

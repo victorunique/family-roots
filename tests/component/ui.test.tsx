@@ -68,7 +68,9 @@ test("keyboard-friendly login, setup, initial profile and logout", async () => {
         });
       }
       if (path.endsWith("/logout")) return new Response(null, { status: 204 });
-      return response([{ id: "1", nameEn: "Oak", gender: "female" }]);
+      return response([
+        { id: "1", givenNames: "Oak", surname: "Smith", gender: "female" },
+      ]);
     }),
   );
   mount();
@@ -92,7 +94,8 @@ test("keyboard-friendly login, setup, initial profile and logout", async () => {
   await click("Back");
   await click("Continue");
   await click("Continue");
-  fill("English name", "Oak");
+  fill("Given name(s)", "Oak");
+  fill("Surname", "Smith");
   await click("Only administrators can see gender");
   await click("Set as focus person");
   await click("Create family tree");
@@ -100,9 +103,17 @@ test("keyboard-friendly login, setup, initial profile and logout", async () => {
   await click("Administration");
   await click("Family settings");
   await click("Save");
-  await screen.findByText("Oak");
+  await screen.findByText("Oak Smith");
   await click("Add a person");
+  const given = screen.getByLabelText<HTMLInputElement>("Given name(s)");
+  const surname = screen.getByLabelText<HTMLInputElement>("Surname");
+  expect(given.required && surname.required).toBe(true);
+  expect(surname.closest("details")).toBeNull();
+  fill("Given name(s)", "伟");
+  fill("Surname", "欧阳");
   await click("Name unknown");
+  expect([given.value, surname.value]).toEqual(["", ""]);
+  expect(given.disabled && surname.disabled).toBe(true);
   await click("Save");
   await waitFor(() => expect(screen.queryByText("Name unknown")).toBeNull());
   fireEvent.click(screen.getByLabelText("Sign out"));
@@ -127,16 +138,21 @@ const tree: Graph = {
   people: [
     {
       id: "one",
-      nameZh: "",
-      nameEn: "June",
+      surname: "Oak",
+      givenNames: "June",
       version: 1,
       gender: "female",
       lifeStatus: "living",
       birthDate: { kind: "exact", date: "2005-01-03" },
-      pinyin: "Jùn",
       nicknames: ["Jay"],
     },
-    { id: "two", nameZh: "", nameEn: "Robin", version: 1, gender: "male" },
+    {
+      id: "two",
+      surname: "Oak",
+      givenNames: "Robin",
+      version: 1,
+      gender: "male",
+    },
   ],
   relations: [
     {
@@ -196,14 +212,14 @@ function withFamily() {
 test("search, profile, select and exchange speakers, alias, filters", async () => {
   withFamily();
   await click("People");
-  await screen.findByText("June");
-  fill("Search by name, nickname or pinyin", "jun");
-  expect(screen.queryByRole("link", { name: "Robin" })).toBeNull();
+  await screen.findByText("June Oak");
+  fill("Search by name or nickname", "jun");
+  expect(screen.queryByRole("link", { name: "Robin Oak" })).toBeNull();
   await click("Clear");
   await click("Filters");
   fill("Birth year from", "2000");
   fill("Birth year to", "2008");
-  await click("June");
+  await click("June Oak");
   await screen.findByText("Chinese zodiac");
   fireEvent.click(screen.getAllByRole("button", { name: "Relationships" })[1]!);
   await screen.findByText("爸爸");
@@ -215,18 +231,28 @@ test("search, profile, select and exchange speakers, alias, filters", async () =
   });
   fireEvent.click(screen.getAllByText("Save")[0]!);
   await click("Home");
-  await click("June");
+  await click("June Oak");
   await click("Add a relative");
+  await click("Create and link a new person");
+  fill("Given name(s)", "An");
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
+  expect(save.disabled).toBe(true);
+  fill("Surname", "Xu");
+  expect(save.disabled).toBe(false);
   await click("Cancel");
   fireEvent.click(screen.getAllByText("Edit")[0]!);
   await click("Additional details");
-  fill("Pinyin", "Jùn");
+  expect(screen.getAllByLabelText("Surname")).toHaveLength(1);
+  expect(screen.queryByLabelText("Pinyin")).toBeNull();
+  expect(screen.queryByLabelText("Ancestral home")).toBeNull();
+  expect(screen.queryByLabelText(/Biography in/)).toBeNull();
+  fill("Biography", "Jùn 你好");
   await click("Save");
   await screen.findByText("Chinese zodiac");
 });
 test("administrator edits existing relationship and reviews deletion", async () => {
   withFamily();
-  await click("June");
+  await click("June Oak");
   fireEvent.click(screen.getAllByText("Edit")[1]!);
   await click("Save");
   await waitFor(() => expect(screen.queryByText("Cancel")).toBeNull());

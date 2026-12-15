@@ -25,6 +25,7 @@ import { api, Failure, reset, safePath, queries } from "./api";
 import { Login, Editor, ErrorBox } from "./Forms";
 import { Network, Waypoints } from "lucide-react";
 import { Explore, useExplorer } from "./Explore";
+import { displayName } from "../../../packages/domain/graph";
 import { loadGraph } from "./graph";
 import { Grove } from "./Grove";
 import { BookOpen } from "lucide-react";
@@ -101,14 +102,50 @@ function Header({ logout }: { logout?: (() => void) | undefined }) {
     </header>
   );
 }
+function UpgradeTree({ s }: { s: Session }) {
+  const { t } = useTranslation();
+  const [busy, wait] = useState(false),
+    [error, fail] = useState<unknown>();
+  async function upgrade() {
+    if (!window.confirm(t("upgradeConfirm"))) return;
+    wait(true);
+    fail(null);
+    try {
+      const { reconfirm } = await import("./Records");
+      if (!(await reconfirm(s, t("RECONFIRM")))) return;
+      await api(
+        "admin/upgrade-tree",
+        s,
+        { confirm: "NEW_EMPTY_TREE" },
+        "POST",
+        undefined,
+        crypto.randomUUID(),
+      );
+      window.dispatchEvent(new Event("expired"));
+    } catch (e) {
+      fail(e);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section className="panel">
+      <h1>{t("UPGRADE_REQUIRED")}</h1>
+      <p>{t("upgradeInfo")}</p>
+      <ErrorBox error={error} />
+      <button className="primary" disabled={busy} onClick={upgrade}>
+        {t("upgradeTree")}
+      </button>
+    </section>
+  );
+}
 function Family({ s }: { s: Session }) {
   const { t, i18n } = useTranslation(),
     { pathname } = useLocation(),
     navigate = useNavigate();
   const admin = s.role === "admin",
     zh = i18n.language === "zh-CN";
-  const label = (p: { nameZh: string; nameEn: string }) =>
-    (zh ? p.nameZh : p.nameEn) || p.nameZh || p.nameEn || t("relative");
+  const label = (p: Person) => displayName(p, i18n.language) || t("relative");
   const settings = useQuery({
     queryKey: ["settings", s.role],
     queryFn: () => api<Settings>("settings", s),
@@ -152,6 +189,8 @@ function Family({ s }: { s: Session }) {
         <Link to="/">{t("home")}</Link>
       </>
     );
+  if (f.upgradeRequired)
+    return admin ? <UpgradeTree s={s} /> : <p>{t("UPGRADE_REQUIRED")}</p>;
   if (!f.initialized)
     return !admin ? (
       <p>{t("waiting")}</p>
@@ -213,7 +252,11 @@ function Family({ s }: { s: Session }) {
                   />
                 )}
                 <small>{t(admin ? "administrator" : "viewer")}</small>
-                <h1>{pathname === "/" ? label(f) : t("people")}</h1>
+                <h1>
+                  {pathname === "/"
+                    ? (zh ? f.nameZh : f.nameEn) || f.nameZh || f.nameEn
+                    : t("people")}
+                </h1>
                 <p>
                   {(zh ? f.descriptionZh : f.descriptionEn) ||
                     f.descriptionZh ||

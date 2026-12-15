@@ -13,20 +13,25 @@ export const visibility = z.enum(["family", "admin"]);
 export const personInput = z
   .strictObject({
     ...attributes.shape,
-    nameZh: name,
-    nameEn: name,
+    givenNames: name,
+    surname: name,
     unknown: z.boolean().default(false),
     gender: gender.default("unknown"),
     visibility: z
       .partialRecord(z.enum(fields), visibility)
       .default({ gender: "family" }),
   })
-  .refine((p) => (p.unknown || p.nameZh || p.nameEn) && datesValid(p));
+  .refine(
+    (p) =>
+      (p.unknown
+        ? !p.givenNames && !p.surname
+        : !!p.givenNames && !!p.surname) && datesValid(p),
+  );
 export type PersonInput = z.output<typeof personInput>;
 export interface Person extends Attributes {
   id: string;
-  nameZh: string;
-  nameEn: string;
+  givenNames: string;
+  surname?: string;
   version: number;
   gender?: z.infer<typeof gender>;
   visibility?: PersonInput["visibility"];
@@ -56,6 +61,7 @@ export const settingsInput = z
   .refine((s) => s.nameEn || s.nameZh);
 export type SettingsInput = z.input<typeof settingsInput>;
 export interface Settings {
+  upgradeRequired?: boolean;
   initialized: boolean;
   version: number;
   nameZh: string;

@@ -9,6 +9,7 @@ import { capacity, change, list, upload, files } from "./memories";
 import { history, recover, cleanup } from "./history";
 import {
   maintenance,
+  upgradeTree,
   discard,
   exportRows,
   exportFile,
@@ -59,6 +60,16 @@ api.use("*", async (c, next) => {
       s.role !== "admin"
     )
       fail(403, "FORBIDDEN");
+    if (
+      s.initialized &&
+      s.person_schema === 1 &&
+      !c.req.path.startsWith("/api/v1/auth/") &&
+      c.req.path !== "/api/v1/admin/upgrade-tree"
+    ) {
+      if (!write && c.req.path === "/api/v1/settings")
+        return ok(c, { initialized: false, upgradeRequired: true });
+      fail(409, "UPGRADE_REQUIRED");
+    }
   }
   if (
     write &&
@@ -117,4 +128,5 @@ api.post("/admin/import/:job/commit", commit);
 api.delete("/admin/import/:job", cancel);
 api.get("/admin/copies", maintenance);
 api.post("/admin/discard", discard);
+api.post("/admin/upgrade-tree", upgradeTree);
 export default app;

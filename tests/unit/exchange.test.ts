@@ -61,13 +61,28 @@ const doc =
 test.each(["5.5.1", "7.0"] as const)(
   "GEDCOM %s preview and core round trip",
   (version) => {
-    const { d, warnings } = importGed(doc.replace("5.5.1", version), family());
+    const { d, warnings, unparsedNames } = importGed(
+      doc.replace("5.5.1", version),
+      family(),
+    );
+    expect(unparsedNames).toBe(2);
     expect(warnings.join()).toContain("FILE");
     validateData(d);
     expect(d.partner_edges[0]?.status).toBe("divorced");
     const out = exportGed(d, version);
     expect(out.text).not.toContain("example.invalid");
+    expect(out.text).toContain("2 GIVN Robin\r\n2 SURN Oak");
+    expect(d.people[1]).toMatchObject({ given_names: "", surname: "" });
+    expect(d.person_names[0]).toMatchObject({
+      value: "林叶",
+      visibility: "admin",
+    });
+    expect(warnings.join()).toContain("NAME 林叶");
     const back = importGed(out.text, family()).d;
+    expect(back.people[0]).toMatchObject({
+      given_names: "Robin",
+      surname: "Oak",
+    });
     expect(back.parent_edges.map((e) => e.kind)).toEqual([
       "adoptive",
       "adoptive",
@@ -89,6 +104,7 @@ test.each(["5.5.1", "7.0"] as const)(
 );
 test("untrusted archive and malformed references", async () => {
   for (const bad of [
+    doc.replace("1 NAME Lily", "1 NAME " + "L".repeat(201)),
     doc.replace("1 CHIL @C@", "1 CHIL @Z@"),
     doc.replace("UTF-8", "ANSEL"),
     doc.slice(0, -6),
@@ -113,7 +129,7 @@ test("1000 Unicode profiles and privacy rows round-trip as JSON and CSV", async 
     head +
     Array.from(
       { length: 1000 },
-      (_, i) => "0 @I" + i + "@ INDI\n1 NAME 楠" + i + " 🐼\n",
+      (_, i) => "0 @I" + i + "@ INDI\n1 NAME 楠" + i + " 🐼 /陈/\n",
     ).join("") +
     "0 TRLR";
   const { d } = importGed(text, family());
@@ -133,7 +149,7 @@ test.each(["json", "csv"] as const)(
       head +
         Array.from(
           { length: 16 },
-          (_, i) => "0 @I" + i + "@ INDI\n1 NAME 楠" + i + " 🐼\n",
+          (_, i) => "0 @I" + i + "@ INDI\n1 NAME 楠" + i + " 🐼 /陈/\n",
         ).join("") +
         "0 TRLR",
       family(),
@@ -150,7 +166,8 @@ test.each(["json", "csv"] as const)(
 test("merge requires explicit choices and keeps privacy with each person", () => {
   const { d } = importGed(doc, family());
   const incoming = structuredClone(d);
-  for (const p of incoming.people) p.name_zh = "导入";
+  for (const p of incoming.people)
+    Object.assign(p, { given_names: "导入", surname: "林" });
   for (const r of incoming.field_visibility) r.visibility = "family";
   const rows = conflicts(d, incoming);
   expect(rows.length).toBe(3);
@@ -187,10 +204,20 @@ test.each(["5.5.1", "7.0"] as const)(
       kind: "unknown",
       original: "ABT 12 MAR 1983",
     });
-    expect(d.person_names.map((n) => n.value)).toEqual(["小叶", "Leaf"]);
+    expect(d.person_names.map((n) => n.value)).toEqual([
+      "林叶",
+      "小叶",
+      "Leaf",
+      "Lily",
+    ]);
     validateData(d);
     const back = importGed(exportGed(d, version).text, family()).d;
-    expect(back.person_names.map((n) => n.value)).toEqual(["小叶", "Leaf"]);
+    expect(back.person_names.map((n) => n.value)).toEqual([
+      "林叶",
+      "小叶",
+      "Leaf",
+      "Lily",
+    ]);
     expect(JSON.parse(String(back.people[1]!.birth_date_json))).toMatchObject({
       kind: "range",
       from: "2011-01-01",
@@ -213,5 +240,30 @@ test("missing and duplicated permissions never fall back to family sharing durin
   missing.field_visibility.shift();
   expect(() => validateData(missing)).toThrow();
   d.field_visibility[0] = d.field_visibility[1]!;
+  expect(() => validateData(d)).toThrow();
+});
+
+test("schema 1 ZIPs receive a specific error instead of being restored", async () => {
+  const writer = new ZipWriter(new BlobWriter(), {
+    level: 0,
+    useWebWorkers: false,
+  });
+  await writer.add("people.json", new TextReader("[]"));
+  await writer.add(
+    "manifest.json",
+    new TextReader(
+      JSON.stringify({ format: "familyroots-backup", schemaVersion: 1 }),
+    ),
+  );
+  await expect(unpack([await writer.close()])).rejects.toThrow("OLD_BACKUP");
+});
+test("structured GEDCOM names and privacy survive round trips", () => {
+  const { d } = importGed(
+    head + "0 @P@ INDI\n1 NAME 欧阳伟\n2 GIVN 伟\n2 SURN 欧阳\n0 TRLR",
+    family(),
+  );
+  expect(d.people[0]).toMatchObject({ given_names: "伟", surname: "欧阳" });
+  expect(d.person_names).toEqual([]);
+  d.people[0]!.surname = "";
   expect(() => validateData(d)).toThrow();
 });

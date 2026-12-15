@@ -215,6 +215,7 @@
       "tests/component/transfer.test.tsx",
       "tests/e2e/family.spec.ts",
       "tests/integration/transfer.test.ts",
+      "tests/integration/upgrade.test.ts",
       "tests/unit/exchange.test.ts"
     ],
     "status": "partial",
@@ -389,8 +390,11 @@
     "screensAndCases": "S04–05, S12 / UX-08–10",
     "tests": [
       "tests/component/ui.test.tsx",
+      "tests/e2e/family.spec.ts",
       "tests/integration/graph.test.ts",
-      "tests/unit/date.test.ts"
+      "tests/unit/date.test.ts",
+      "tests/unit/input.test.ts",
+      "tests/unit/person.test.ts"
     ],
     "status": "partial",
     "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
@@ -401,8 +405,11 @@
     "screensAndCases": "S04–05, S12 / UX-08–10",
     "tests": [
       "tests/component/ui.test.tsx",
+      "tests/e2e/family.spec.ts",
       "tests/integration/graph.test.ts",
-      "tests/unit/date.test.ts"
+      "tests/unit/date.test.ts",
+      "tests/unit/input.test.ts",
+      "tests/unit/person.test.ts"
     ],
     "status": "partial",
     "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
@@ -438,8 +445,11 @@
     "screensAndCases": "S04–05, S12 / UX-08–10",
     "tests": [
       "tests/component/ui.test.tsx",
+      "tests/e2e/family.spec.ts",
       "tests/integration/graph.test.ts",
-      "tests/unit/date.test.ts"
+      "tests/unit/date.test.ts",
+      "tests/unit/input.test.ts",
+      "tests/unit/person.test.ts"
     ],
     "status": "partial",
     "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
@@ -450,8 +460,11 @@
     "screensAndCases": "S04–05, S12 / UX-08–10",
     "tests": [
       "tests/component/ui.test.tsx",
+      "tests/e2e/family.spec.ts",
       "tests/integration/graph.test.ts",
-      "tests/unit/date.test.ts"
+      "tests/unit/date.test.ts",
+      "tests/unit/input.test.ts",
+      "tests/unit/person.test.ts"
     ],
     "status": "partial",
     "journeys": ["PRD:E2E-04", "TDD:E2E-04"],
@@ -499,7 +512,12 @@
   "FR-PROD-001": {
     "phase": 4,
     "screensAndCases": "S01, S27 / UX-24,28",
-    "tests": ["tests/unit/cloudflare.test.ts", "scripts/check-cloudflare.mjs"],
+    "tests": [
+      "scripts/check-cloudflare.mjs",
+      "tests/e2e/family.spec.ts",
+      "tests/integration/upgrade.test.ts",
+      "tests/unit/cloudflare.test.ts"
+    ],
     "status": "partial",
     "journeys": ["PRD:E2E-03", "PRD:E2E-18", "TDD:E2E-16"],
     "evidence": "docs/delivery.md"
@@ -594,6 +612,7 @@
       "tests/component/ui.test.tsx",
       "tests/e2e/family.spec.ts",
       "tests/integration/memory.test.ts",
+      "tests/integration/upgrade.test.ts",
       "tests/integration/write.test.ts"
     ],
     "status": "partial",
@@ -627,7 +646,13 @@
   "FR-SRCH-001": {
     "phase": 2,
     "screensAndCases": "S04, S06 / UX-10",
-    "tests": ["tests/component/ui.test.tsx", "tests/performance/graph.test.ts"],
+    "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/e2e/family.spec.ts",
+      "tests/performance/graph.test.ts",
+      "tests/unit/input.test.ts",
+      "tests/unit/person.test.ts"
+    ],
     "status": "partial",
     "journeys": ["PRD:E2E-06", "TDD:E2E-04", "TDD:E2E-06"],
     "evidence": "docs/delivery.md"

@@ -1,7 +1,9 @@
 import app from "../apps/worker/src";
 import { start } from "./runtime";
-export async function harness() {
-  const { mf, keys, env } = await start();
+export async function harness(
+  beforePersonUpgrade?: Parameters<typeof start>[2],
+) {
+  const { mf, keys, env } = await start(false, false, beforePersonUpgrade);
   function client() {
     let cookie = "",
       csrf = "";

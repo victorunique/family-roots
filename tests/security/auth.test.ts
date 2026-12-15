@@ -33,9 +33,9 @@ test("sessions, CSRF, config, rotation, expiry and rate limits", async ({
     (await a.req("people", {}, { headers: { "Content-Type": "text/plain" } }))
       .status,
   ).toBe(415);
-  expect((await a.req("people", { nameZh: "林".repeat(24000) })).status).toBe(
-    413,
-  );
+  expect(
+    (await a.req("people", { givenNames: "林".repeat(24000) })).status,
+  ).toBe(413);
   expect((await a.req("auth/logout", {})).status).toBe(204);
   expect((await a.req("auth/session")).status).toBe(401);
   env.AUTH_VERSION = "2";

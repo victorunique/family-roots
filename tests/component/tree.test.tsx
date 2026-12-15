@@ -50,8 +50,8 @@ afterEach(() => {
 const graph: Graph = {
   people: ["A", "B", "C", "D", "E"].map((id) => ({
     id,
-    nameEn: id,
-    nameZh: "",
+    givenNames: id,
+    surname: "Smith",
     version: 1,
     gender: "female",
     lifeStatus: "living",
@@ -118,7 +118,7 @@ test("keyboard selection, branch expansion, density, depth and two-person query"
           graph={graph}
           s={{ role: "viewer", csrfToken: "test", expiresAt: 1 }}
           f={{ timezone: "UTC" }}
-          label={(p) => p.nameEn}
+          label={(p) => p.givenNames}
           centre={centre}
           select={select}
           focus="B"

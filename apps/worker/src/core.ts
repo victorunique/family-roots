@@ -30,6 +30,7 @@ export interface Access {
   graph_revision: number;
   maintenance_job: string | null;
   initialized: number;
+  person_schema: number;
 }
 export type Runtime = {
   Bindings: Env;

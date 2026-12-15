@@ -100,7 +100,7 @@ describe("Workers Builds", () => {
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     expect(() => checkMigrations(dir)).toThrow();
     cpSync("migrations", dir, { recursive: true });
-    expect(checkMigrations(dir).length).toBeGreaterThanOrEqual(5);
+    expect(checkMigrations(dir)).toContain("0006_person_fields.sql");
     const next = join(dir, "9999_unreviewed.sql");
     writeFileSync(next, "SELECT 1;");
     expect(() => checkMigrations(dir)).toThrow(/Unreviewed/);

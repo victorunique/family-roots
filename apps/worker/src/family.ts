@@ -67,7 +67,7 @@ export const updateSettings = (c: C) =>
     add(
       sql(
         c,
-        "UPDATE family_settings SET name_zh=?,name_en=?,description_zh=?,description_en=?,timezone=?,default_focus_id=?,logo_media_id=?,initialized=1,version=?,updated_at=? WHERE generation=?",
+        "UPDATE family_settings SET person_schema=2,name_zh=?,name_en=?,description_zh=?,description_en=?,timezone=?,default_focus_id=?,logo_media_id=?,initialized=1,version=?,updated_at=? WHERE generation=?",
         body.nameZh,
         body.nameEn,
         body.descriptionZh,

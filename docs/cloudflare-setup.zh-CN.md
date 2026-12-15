@@ -73,9 +73,11 @@ Wrangler 在正式部署时检查四个名称。登录时应用还会校验格�
 
 ## 4. 首次部署及绑定域名
 
+已有站点保留原域名和绑定。迁移 0006 仅新增列。已初始化的测试家谱请按[升级与清理步骤](deployment.md)切换。旧版备份无法在新版还原，需要保留原家谱继续使用时请勿直接升级。
+
 1. 保存连接配置。在 **Deployments → View build history** 打开最新的 `main` 构建。未触发时可重试最新构建，或在 GitHub 上提交一次有效变更。部署前确认所选 SHA 与 GitHub 一致。
 2. 查看日志。出现 `FamilyRoots cloud build ready` 代表编译与预检通过。出现 `D1 ready` 后才开始上传。等到部署成功，并在 **Deployments** 确认 Active Deployment。检查绑定 `DB`、`MEDIA` 和 `AUTH_RATE_LIMIT` 指向预期资源。
-3. 在 D1 的 Console 中执行以下只读查询。当前版本应依次看到 `0001_core.sql` 至 `0005_transfer.sql`。下一次构建会跳过已应用的迁移。
+3. 在 D1 的 Console 中执行以下只读查询。当前版本应依次看到 `0001_core.sql` 至 `0006_person_fields.sql`。下一次构建会跳过已应用的迁移。
 
 ```sql
 SELECT name, applied_at FROM d1_migrations ORDER BY id;

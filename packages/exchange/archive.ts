@@ -1,4 +1,4 @@
-import { appVersion } from "../domain/version";
+import { appVersion, backupSchemaVersion } from "../domain/version";
 import { ZipReader, ZipWriter, BlobReader, BlobWriter } from "@zip.js/zip.js";
 import Papa from "papaparse";
 import {
@@ -60,7 +60,7 @@ export async function hash(file: Blob) {
 }
 const manifest = z.strictObject({
   format: z.literal("familyroots-backup"),
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(backupSchemaVersion),
   appVersion: z.string(),
   backupId: z.uuid(),
   generatedAt: z.iso.datetime(),
@@ -157,7 +157,7 @@ export async function* pack(
     }
     const info: Info = {
       format: "familyroots-backup",
-      schemaVersion: 1,
+      schemaVersion: backupSchemaVersion,
       appVersion,
       backupId,
       generatedAt,
@@ -221,9 +221,10 @@ export async function unpack(files: Blob[]) {
         check(blob.size === e.uncompressedSize);
         return blob;
       }
-      const info = manifest.parse(
-        JSON.parse(await (await get("manifest.json")).text()),
-      );
+      const raw = JSON.parse(await (await get("manifest.json")).text());
+      if (raw?.format === "familyroots-backup" && raw.schemaVersion === 1)
+        throw Error("OLD_BACKUP");
+      const info = manifest.parse(raw);
       summary ??= info;
       check(
         info.total === files.length &&

@@ -2,17 +2,23 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import type { Person, Session, Settings } from "../../../packages/domain";
+import {
+  personInput,
+  type Person,
+  type Session,
+  type Settings,
+} from "../../../packages/domain";
 import {
   ends,
   search,
+  sameName,
   type Graph,
   type Relation,
 } from "../../../packages/domain/graph";
 import type { resolvePair } from "../../../packages/kinship";
 import { save, preference } from "../../../packages/i18n";
 import { api, queries } from "./api";
-import { Editor, ErrorBox } from "./Forms";
+import { Editor, ErrorBox, PersonFields, blank } from "./Forms";
 import { Profile, DateEditor } from "./Details";
 import { branch } from "./graph";
 import { Timeline } from "./Timeline";
@@ -125,16 +131,16 @@ function RelationEditor({
     ? ["current", "separated", "divorced", "widowed", "ended", "unknown"]
     : ["current", "historical", "unknown"];
   const [creating, create] = useState(false),
-    [nameZh, zh] = useState(""),
-    [nameEn, en] = useState(""),
-    [gender, genderSet] = useState("unknown");
+    [newPerson, setPerson] = useState(blank);
   const [startDate, start] = useState(
       old && old.type !== "sibling" ? old.startDate : undefined,
     ),
     [endDate, end] = useState(
       old && old.type !== "sibling" ? old.endDate : undefined,
     );
-  const canSave = creating ? nameZh.trim() || nameEn.trim() : id && p.id !== id;
+  const canSave = creating
+    ? personInput.safeParse(newPerson).success
+    : id && p.id !== id;
   return (
     <form
       className="panel"
@@ -143,11 +149,7 @@ function RelationEditor({
         const values = Object.fromEntries(new FormData(e.currentTarget));
         if (
           creating &&
-          o.graph.people.some(
-            (x) =>
-              (nameEn && x.nameEn === nameEn) ||
-              (nameZh && x.nameZh === nameZh),
-          ) &&
+          o.graph.people.some((x) => sameName(newPerson, x)) &&
           !confirm(t("duplicate"))
         )
           return;
@@ -156,7 +158,7 @@ function RelationEditor({
           ...values,
           kind,
           ...(!sibling ? { startDate, endDate } : {}),
-          ...(creating ? { newPerson: { nameZh, nameEn, gender } } : {}),
+          ...(creating ? { newPerson } : {}),
           ...(pair || sibling
             ? { type: pair ? "partner" : "sibling", aId: p.id, bId: other }
             : {
@@ -203,29 +205,7 @@ function RelationEditor({
             {t("newPerson")}
           </label>
           {creating ? (
-            <>
-              <label>
-                {t("nameZh")}
-                <input value={nameZh} onChange={(e) => zh(e.target.value)} />
-              </label>
-              <label>
-                {t("nameEn")}
-                <input value={nameEn} onChange={(e) => en(e.target.value)} />
-              </label>
-              <label>
-                {t("gender")}
-                <select
-                  value={gender}
-                  onChange={(e) => genderSet(e.target.value)}
-                >
-                  {["unknown", "female", "male", "other"].map((k) => (
-                    <option key={k} value={k}>
-                      {t(k)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
+            <PersonFields value={newPerson} set={setPerson} />
           ) : (
             <Picker options={o} title="person" value={id} choose={pick} />
           )}
@@ -545,9 +525,7 @@ function Directory({ o }: { o: Options }) {
       {rows.slice(0, limit).map((p) => (
         <div key={p.id} className="row">
           <Link to={"/people/" + p.id}>{o.label(p)}</Link>
-          <small>
-            {p.pinyin} · {p.id.slice(-5)}
-          </small>
+          <small>{p.id.slice(-5)}</small>
           <button onClick={() => o.select(p.id, "")}>{t("kin")}</button>
         </div>
       ))}

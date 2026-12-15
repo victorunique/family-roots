@@ -70,7 +70,7 @@ Leave `WORKERS_CI*`, `WRANGLER_CI_*` and `CLOUDFLARE_ENV` alone. Workers Builds 
 
 1. Save the connection. In **Deployments → View build history**, check the latest `main` build and its commit. If necessary retry the latest build or push a change from GitHub.
 2. Look for `FamilyRoots cloud build ready`, then `D1 ready`. Wait for a successful deployment and check the Active Deployment. Inspect the Worker bindings DB, MEDIA and AUTH_RATE_LIMIT.
-3. In the D1 console run the following read-only query. Expect `0001_core.sql` through `0005_transfer.sql` for this version. Later builds skip applied migrations.
+3. In the D1 console run the following read-only query. Expect `0001_core.sql` through `0006_person_fields.sql` for this version. Later builds skip applied migrations.
 
 ```sql
 SELECT name, applied_at FROM d1_migrations ORDER BY id;
@@ -79,6 +79,10 @@ SELECT name, applied_at FROM d1_migrations ORDER BY id;
 4. Under **Settings → Domains & Routes → Add → Custom Domain**, enter just the hostname from `FR_ORIGIN`. Check the hostname is unused before saving. Cloudflare creates DNS records and issues a certificate. Wait for HTTPS to become available. Keep R2 private.
 5. Check `/api/v1/health` for HTTP 200, `data.status = ok` and the version. This only tests Worker reachability. In a private window, direct visits to `/tree` and `/admin/setup` must prompt for a passcode. On first use of an empty database, sign in as Admin and initialise with fictional data. Sign out and sign back in as User. Check private fields and admin controls are hidden. Sign out and refresh to confirm the login page returns. Complete the [acceptance checklist](ga-checklist.md).
 6. Merge a small change into `main` and confirm the new commit deploys automatically with existing records and files intact. Protect the branch and review deploy scripts and SQL. Anyone who can change the branch can change the code running in the account.
+
+## Upgrading an existing test tree
+
+Keep the current domain and bindings. Migration 0006 adds columns only. For an initialised Schema 1 tree, follow the [administrator switch and cleanup steps](deployment.md). Do not deploy this release over data that must be migrated. It cannot restore Schema 1 archives.
 
 ## Troubleshooting
 

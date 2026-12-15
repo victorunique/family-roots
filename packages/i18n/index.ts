@@ -1,6 +1,15 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 const words: Record<string, [string, string]> = {
+  upgrade: ["Switched to an empty tree", "已切换至空家谱"],
+  gedReviewNames: [
+    "Check {{n}} unparsed names. Each will be stored as a private nickname on a person marked Name unknown.",
+    "请核对 {{n}} 个无法拆分的姓名。系统将这些人物标为“姓名未知”，原名保存为仅管理员可见的昵称。",
+  ],
+  GED_NAME_TOO_LONG: [
+    "A name could not be split and exceeds the 200-character nickname limit. Check the indicated NAME line before importing.",
+    "有姓名无法拆分且超过昵称的 200 字符限制。请核对提示行的 NAME 后再导入。",
+  ],
   gedCounts: [
     "Importing {{people}} people, {{families}} families and {{relations}} relationships",
     "将导入 {{people}} 位人物、{{families}} 个家庭和 {{relations}} 条关系",
@@ -82,6 +91,23 @@ const words: Record<string, [string, string]> = {
   startDate: ["Start date", "开始日期"],
   endDate: ["End date", "结束日期"],
   newPerson: ["Create and link a new person", "新建人物并关联"],
+  UPGRADE_REQUIRED: [
+    "An administrator needs to upgrade this tree.",
+    "此家谱需要管理员升级。",
+  ],
+  upgradeTree: ["Start an empty tree", "新建空家谱"],
+  upgradeInfo: [
+    "This version uses separate given names and surnames. The old tree will become an inactive copy. No people or settings will be transferred. Sign in again to set up your new tree. Permanently delete the old copy separately under Backups & migration.",
+    "新版将名和姓分开记录。旧家谱会转为非活动副本，人物和设置均不会迁移。请重新登录并初始化新家谱，然后在“备份与迁移”中单独确认永久删除旧副本。",
+  ],
+  upgradeConfirm: [
+    "Switch to an empty tree and sign everyone out? The old tree cannot be opened in this version.",
+    "确认切换至空家谱并使所有会话失效？此版本无法打开旧家谱。",
+  ],
+  OLD_BACKUP: [
+    "Schema 1 backups are not supported. Choose a Schema 2 backup.",
+    "不支持版本 1 的备份，请选择版本 2 的备份。",
+  ],
   transfer: ["Backups & migration", "备份与迁移"],
   privacyNote: [
     "Includes private records and history. Store every part securely. A restore replaces this tree and signs everyone out.",
@@ -204,7 +230,7 @@ const words: Record<string, [string, string]> = {
   fit: ["Fit to view", "适应视口"],
   depth: ["Generations", "代数"],
   centre: ["Focus person", "中心人物"],
-  search: ["Search by name, nickname or pinyin", "搜索姓名、昵称或拼音"],
+  search: ["Search by name or nickname", "搜索姓名或昵称"],
   profile: ["Profile", "人物档案"],
   edit: ["Edit", "编辑"],
   remove: ["Move to recycle bin", "移入回收站"],
@@ -271,9 +297,7 @@ const words: Record<string, [string, string]> = {
   deceased: ["Deceased", "已故"],
   country: ["Country", "现居国家"],
   city: ["City", "现居城市"],
-  ancestralPlace: ["Ancestral home", "祖籍"],
-  bioZh: ["Biography in Chinese", "中文简介"],
-  bioEn: ["Biography in English", "英文简介"],
+  biography: ["Biography", "个人简介"],
   details: ["Additional details", "更多资料"],
   genderLabel: ["Custom gender", "自定义性别"],
   exact: ["Exact date", "精确日期"],
@@ -392,8 +416,8 @@ const words: Record<string, [string, string]> = {
   finish: ["Create family tree", "创建家谱"],
   privacy: ["Privacy and storage", "隐私与容量"],
   notice: [
-    "Family members can see names, relationships and gender by default. You can hide gender for each person. Only administrators can see dates, places, biographies and photos unless explicitly shared.",
-    "姓名、关系、性别默认对家人可见。你可以逐人隐藏性别。除非主动开放，日期、地点、简介和照片仅管理员可见。",
+    "Family members can see names, relationships and gender by default. You can hide a person’s surname and gender. Only administrators can see dates, places, biographies and photos unless explicitly shared.",
+    "姓名、关系、性别默认对家人可见。你可以逐人隐藏姓氏和性别。除非主动开放，日期、地点、简介和照片仅管理员可见。",
   ],
   storage: [
     "Only administrators can make changes. The initial media budget is 5 GB for this family. This is an application estimate, not a billing limit.",
@@ -405,8 +429,8 @@ const words: Record<string, [string, string]> = {
     "You can leave this step empty and add someone later.",
     "可以先留空，稍后再添加亲人。",
   ],
-  nameZh: ["Chinese name", "中文姓名"],
-  nameEn: ["English name", "英文姓名"],
+  givenNames: ["Given name(s)", "名"],
+  protectSurname: ["Only administrators can see surname", "仅管理员可见姓氏"],
   unknown: ["Unknown", "未知"],
   unnamed: ["Name unknown", "姓名未知"],
   relative: ["Unknown relative", "未知亲人"],

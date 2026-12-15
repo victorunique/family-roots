@@ -15,7 +15,8 @@ test("D1 atomic setup, projection, revision, receipt and rollback", async ({
     nameZh: "家",
     timezone: "UTC",
     firstPerson: {
-      nameEn: "Oak",
+      givenNames: "Oak",
+      surname: "Smith",
       gender: "female",
       visibility: { gender: "admin" },
     },
@@ -33,7 +34,9 @@ test("D1 atomic setup, projection, revision, receipt and rollback", async ({
     (await a.req("settings", body, { ...options, key: crypto.randomUUID() }))
       .status,
   ).toBe(409);
-  expect((await v.req("people")).data).toMatchObject([{ nameEn: "Oak" }]);
+  expect((await v.req("people")).data).toMatchObject([
+    { givenNames: "Oak", surname: "Smith" },
+  ]);
   expect(JSON.stringify((await v.req("people")).data)).not.toContain("gender");
   expect((await a.req("people")).data).toMatchObject([{ gender: "female" }]);
   const write = () =>
@@ -45,7 +48,11 @@ test("D1 atomic setup, projection, revision, receipt and rollback", async ({
   expect(
     (await Promise.all([write(), write()])).map((x) => x.status).sort(),
   ).toEqual([200, 409]);
-  const created = await a.req("people", { nameZh: "林", gender: "male" });
+  const created = await a.req("people", {
+    givenNames: "林",
+    surname: "王",
+    gender: "male",
+  });
   expect(created.status).toBe(201);
   expect((await v.req("people/" + created.data?.id)).data).toMatchObject({
     gender: "male",
@@ -82,7 +89,8 @@ test("historical profile rejects stale versions and records rollback as an audit
   );
   const id = (
     await a.req("people", {
-      nameZh: "林",
+      givenNames: "林",
+      surname: "王",
       gender: "female",
       visibility: { gender: "admin" },
     })
@@ -91,7 +99,8 @@ test("historical profile rejects stale versions and records rollback as an audit
   const patch = (version: number, body: unknown) =>
     a.req(path, body, { method: "PATCH", version });
   expect(
-    (await patch(1, { nameZh: "新", visibility: { gender: "family" } })).status,
+    (await patch(1, { givenNames: "新", visibility: { gender: "family" } }))
+      .status,
   ).toBe(200);
   const changes = async () =>
     (await a.req("admin/audit?type=person&action=update")).data as unknown as {
@@ -107,6 +116,57 @@ test("historical profile rejects stale versions and records rollback as an audit
   expect((await patch(version, before)).status).toBe(409);
   expect((await patch(2, before)).status).toBe(200);
   expect((await changes()).length).toBe(2);
-  expect((await v.req(path)).data).toMatchObject({ nameZh: "林" });
+  expect((await v.req(path)).data).toMatchObject({
+    givenNames: "林",
+    surname: "王",
+  });
   expect((await v.req(path)).data).not.toHaveProperty("gender");
+});
+
+test("person API requires both names and supports edits to and from an unnamed record", async ({
+  onTestFinished,
+}) => {
+  const { client, dispose } = await harness();
+  onTestFinished(dispose);
+  const a = client();
+  await a.login();
+  await a.req(
+    "settings",
+    { nameZh: "家", timezone: "UTC" },
+    { method: "PATCH", version: 1 },
+  );
+  const name = { givenNames: "小明", surname: "王" };
+  expect((await a.req("people", { ...name, pinyin: "Xiao" })).status).toBe(400);
+  expect((await a.req("people", { ...name, surname: " " })).status).toBe(400);
+  const added = await a.req("people", { unknown: true });
+  expect(added.status).toBe(201);
+  const path = "people/" + added.data!.id;
+  const patch = (version: number, body: unknown) =>
+    a.req(path, body, { method: "PATCH", version });
+  expect((await patch(1, { givenNames: "小明" })).status).toBe(400);
+  expect((await patch(1, { ...name, biography: "你好 Hello" })).status).toBe(
+    200,
+  );
+  expect((await a.req(path)).data).toMatchObject({
+    ...name,
+    biography: "你好 Hello",
+  });
+  expect((await patch(2, { ancestralPlace: "Old" })).status).toBe(400);
+  expect((await patch(2, { visibility: { bioEn: "family" } })).status).toBe(
+    400,
+  );
+  expect((await patch(2, { givenNames: "", surname: "" })).status).toBe(400);
+  expect(
+    (
+      await patch(2, {
+        givenNames: "",
+        surname: "",
+        unknown: true,
+        biography: null,
+      })
+    ).status,
+  ).toBe(200);
+  const unknown = (await a.req(path)).data;
+  expect(unknown).toMatchObject({ givenNames: "", surname: "" });
+  expect(unknown).not.toHaveProperty("biography");
 });

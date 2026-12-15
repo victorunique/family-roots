@@ -5,7 +5,6 @@ export const sharing = z.enum(["family", "admin"]);
 export const fields = [
   "gender",
   "surname",
-  "pinyin",
   "nicknames",
   "birthDate",
   "deathDate",
@@ -13,19 +12,15 @@ export const fields = [
   "birthPlace",
   "country",
   "city",
-  "ancestralPlace",
-  "bioZh",
-  "bioEn",
+  "biography",
 ] as const;
 export type Field = (typeof fields)[number];
 export const defaultVisibility = (field: Field) =>
-  ["gender", "surname", "pinyin", "nicknames", "lifeStatus"].includes(field)
+  ["gender", "surname", "nicknames", "lifeStatus"].includes(field)
     ? ("family" as const)
     : ("admin" as const);
 const place = z.string().max(300).optional();
 export const attributes = z.strictObject({
-  surname: place,
-  pinyin: place,
   nicknames: z.array(z.string().trim().min(1).max(200)).max(32).optional(),
   birthDate: partialDate.optional(),
   deathDate: partialDate.optional(),
@@ -33,9 +28,7 @@ export const attributes = z.strictObject({
   birthPlace: place,
   country: place,
   city: place,
-  ancestralPlace: place,
-  bioZh: z.string().max(4096).optional(),
-  bioEn: z.string().max(4096).optional(),
+  biography: z.string().max(4096).optional(),
   genderLabel: z.string().max(100).optional(),
 });
 export type Attributes = z.infer<typeof attributes>;
@@ -149,23 +142,39 @@ export function normalText(s: string) {
     .replace(/\p{M}/gu, "")
     .trim();
 }
+type PersonName = Pick<Person, "givenNames" | "surname">;
+export function displayName(p: PersonName, language: string) {
+  const given = p.givenNames.trim(),
+    surname = p.surname?.trim() ?? "";
+  if (!given || !surname) return given || surname;
+  if (!language.startsWith("zh")) return given + " " + surname;
+  return /^\p{Script=Han}+$/u.test(surname + given)
+    ? surname + given
+    : surname + " " + given;
+}
+export function sameName(a: PersonName, b: PersonName) {
+  return (
+    !!a.givenNames.trim() &&
+    !!a.surname?.trim() &&
+    normalText(a.givenNames) === normalText(b.givenNames) &&
+    normalText(a.surname) === normalText(b.surname ?? "")
+  );
+}
 export function search(people: Person[], q: string) {
   const key = normalText(q);
   if (!key) return people;
   const score = (p: Person) =>
     Math.min(
-      ...[p.nameZh, p.nameEn, p.pinyin, p.surname, ...(p.nicknames ?? [])].map(
-        (n) => {
-          const s = normalText(n ?? "");
-          return s === key
-            ? 0
-            : s.startsWith(key)
-              ? 1
-              : s.includes(key)
-                ? 2
-                : 3;
-        },
-      ),
+      ...[
+        p.givenNames,
+        p.surname,
+        displayName(p, "en"),
+        displayName(p, "zh"),
+        ...(p.nicknames ?? []),
+      ].map((n) => {
+        const s = normalText(n ?? "");
+        return s === key ? 0 : s.startsWith(key) ? 1 : s.includes(key) ? 2 : 3;
+      }),
     );
   return people
     .map((p) => ({ p, rank: score(p) }))

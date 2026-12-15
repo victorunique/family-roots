@@ -12,12 +12,13 @@ test("complex family, partial dates, privacy, cycle, aliases, soft delete", asyn
   const patch = { method: "PATCH", version: 1 },
     del = { method: "DELETE", version: 1 };
   await a.req("settings", { nameEn: "Oak", timezone: "UTC" }, patch);
-  async function person(nameEn: string) {
+  async function person(givenNames: string) {
     const response = await a.req("people", {
-      nameEn,
+      givenNames,
+      surname: "Oak",
       nicknames: ["M"],
       birthDate: { kind: "year", year: 1990 },
-      bioZh: "测试",
+      biography: "测试",
     });
     expect(response.status).toBe(201);
     return response.data!.id!;
@@ -26,11 +27,23 @@ test("complex family, partial dates, privacy, cycle, aliases, soft delete", asyn
     y = await person("Y"),
     z = await person("Z");
   expect((await v.req("people/" + x)).data).not.toHaveProperty("birthDate");
+  expect((await v.req("people/" + x)).data).not.toHaveProperty("biography");
+  expect((await a.req("people/" + x)).data).toMatchObject({
+    biography: "测试",
+    surname: "Oak",
+  });
   expect(
     (
       await a.req(
         "people/" + x,
-        { visibility: { birthDate: "family", nicknames: "admin" } },
+        {
+          visibility: {
+            birthDate: "family",
+            nicknames: "admin",
+            surname: "admin",
+            biography: "family",
+          },
+        },
         patch,
       )
     ).status,
@@ -38,7 +51,10 @@ test("complex family, partial dates, privacy, cycle, aliases, soft delete", asyn
   expect((await v.req("people/" + x)).data).toMatchObject({
     birthDate: { year: 1990 },
   });
-  expect((await v.req("people/" + x)).data).not.toHaveProperty("nicknames");
+  const visible = (await v.req("people/" + x)).data;
+  expect(visible).not.toHaveProperty("nicknames");
+  expect(visible).not.toHaveProperty("surname");
+  expect(visible).toMatchObject({ givenNames: "X", biography: "测试" });
   const parent = (parentId: string, childId: string) => ({
     type: "parent",
     parentId,
@@ -104,11 +120,12 @@ test("add a new relative atomically, roll back invalid attachment and retry the 
     { nameEn: "Oak", timezone: "UTC" },
     { method: "PATCH", version: 1 },
   );
-  const x = (await a.req("people", { nameEn: "Alex" })).data!.id!;
+  const x = (await a.req("people", { givenNames: "Alex", surname: "Oak" }))
+    .data!.id!;
   const body = {
     type: "parent",
     kind: "biological",
-    newPerson: { nameEn: "Fern" },
+    newPerson: { givenNames: "Fern", surname: "Oak" },
     childId: "new",
     parentId: x,
   };

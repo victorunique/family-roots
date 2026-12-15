@@ -57,8 +57,8 @@ export async function people(c: C, id = "") {
   const { revision, cursor, g, admin } = await page(c);
   const rows = await sql(
     c,
-    `SELECT p.id,name_zh AS nameZh,name_en AS nameEn,p.version,gender,gender_label AS genderLabel,surname,pinyin,life_status AS lifeStatus,
- birth_date_json AS birthDate,death_date_json AS deathDate,birth_place AS birthPlace,country,city,ancestral_place AS ancestralPlace,bio_zh AS bioZh,bio_en AS bioEn,
+    `SELECT p.id,given_names AS givenNames,p.version,gender,gender_label AS genderLabel,surname,life_status AS lifeStatus,
+ birth_date_json AS birthDate,death_date_json AS deathDate,birth_place AS birthPlace,country,city,biography,
  (SELECT json_group_array(value) FROM person_names n WHERE n.generation=p.generation AND n.person_id=p.id AND n.deleted_at IS NULL AND (n.visibility='family' OR ?=1)) AS nicknames,
  (SELECT json_group_object(field_key,visibility) FROM field_visibility v WHERE v.generation=p.generation AND v.resource_type='person' AND v.resource_id=p.id) AS policy
  FROM people p WHERE p.generation=? AND p.deleted_at IS NULL AND p.id>? AND (?='' OR p.id=?) ORDER BY p.id LIMIT 101`,
@@ -70,8 +70,7 @@ export async function people(c: C, id = "") {
   ).all<
     Record<string, string> & {
       id: string;
-      nameZh: string;
-      nameEn: string;
+      givenNames: string;
       version: number;
       policy: string;
     }
@@ -89,8 +88,7 @@ export async function people(c: C, id = "") {
     }
     return {
       id: row.id,
-      nameZh: row.nameZh ?? "",
-      nameEn: row.nameEn ?? "",
+      givenNames: row.givenNames ?? "",
       ...data,
       ...(admin
         ? { version: row.version, visibility: policy }
@@ -117,21 +115,17 @@ export function savePerson(
     now = Date.now(),
     version = (old?.version ?? 0) + 1;
   const values = [
-    p.nameZh,
-    p.nameEn,
+    p.givenNames,
     p.gender,
     p.genderLabel ?? null,
-    p.surname ?? null,
-    p.pinyin ?? null,
+    p.surname,
     p.lifeStatus ?? "unknown",
     json(p.birthDate),
     json(p.deathDate),
     p.birthPlace ?? null,
     p.country ?? null,
     p.city ?? null,
-    p.ancestralPlace ?? null,
-    p.bioZh ?? null,
-    p.bioEn ?? null,
+    p.biography ?? null,
     version,
     now,
   ];
@@ -139,7 +133,7 @@ export function savePerson(
     add(
       sql(
         c,
-        "UPDATE people SET name_zh=?,name_en=?,gender=?,gender_label=?,surname=?,pinyin=?,life_status=?,birth_date_json=?,death_date_json=?,birth_place=?,country=?,city=?,ancestral_place=?,bio_zh=?,bio_en=?,version=?,updated_at=? WHERE generation=? AND id=?",
+        "UPDATE people SET given_names=?,gender=?,gender_label=?,surname=?,life_status=?,birth_date_json=?,death_date_json=?,birth_place=?,country=?,city=?,biography=?,version=?,updated_at=? WHERE generation=? AND id=?",
         ...values,
         g,
         id,
@@ -161,7 +155,7 @@ export function savePerson(
     add(
       sql(
         c,
-        "INSERT INTO people(name_zh,name_en,gender,gender_label,surname,pinyin,life_status,birth_date_json,death_date_json,birth_place,country,city,ancestral_place,bio_zh,bio_en,version,updated_at,generation,id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO people(given_names,gender,gender_label,surname,life_status,birth_date_json,death_date_json,birth_place,country,city,biography,version,updated_at,generation,id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         ...values,
         g,
         id,
@@ -278,7 +272,11 @@ export const editPerson = (c: C) =>
       if (patch.genderLabel === null) patch.genderLabel = undefined;
       const parsed = personInput.safeParse({
         ...prior,
-        unknown: !old.nameZh && !old.nameEn,
+        unknown:
+          !old.givenNames &&
+          !old.surname &&
+          !patch.givenNames &&
+          !patch.surname,
         ...patch,
         visibility: {
           ...prior.visibility,

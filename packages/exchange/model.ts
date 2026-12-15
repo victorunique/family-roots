@@ -7,7 +7,7 @@ const edge =
   " kind status certainty start_date_json end_date_json visibility" + lifecycle;
 const tables = {
   people:
-    "id name_zh name_en surname pinyin gender gender_label birth_date_json birth_place life_status death_date_json country city ancestral_place bio_zh bio_en" +
+    "id given_names surname gender gender_label birth_date_json birth_place life_status death_date_json country city biography" +
     lifecycle,
   family_settings:
     "name_zh name_en description_zh description_en timezone default_focus_id logo_media_id quota_config_json visibility_defaults_json initialized version created_at updated_at",
@@ -109,16 +109,18 @@ export function validate(t: Table, row: Row) {
         ["unknown", "living", "deceased"].includes(String(row.life_status)),
     );
     check(!(row.life_status === "living" && row.death_date_json));
-    for (const k of [
-      "name_en",
-      "name_zh",
-      "surname",
-      "pinyin",
-      "city",
-      "country",
-      "birth_place",
-      "ancestral_place",
-    ])
+    const { given_names: given, surname } = row;
+    check(
+      typeof given === "string" &&
+        typeof surname === "string" &&
+        given === given.trim() &&
+        surname === surname.trim() &&
+        given.length <= 200 &&
+        surname.length <= 200 &&
+        !!given === !!surname,
+    );
+    check(String(row.biography ?? "").length <= 4096);
+    for (const k of ["city", "country", "birth_place"])
       check(String(row[k] ?? "").length <= 300);
   }
   if (t === "trash_entries")

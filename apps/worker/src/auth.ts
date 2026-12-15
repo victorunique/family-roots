@@ -147,7 +147,7 @@ export async function access(c: C) {
   const row = await sql(
     c,
     `SELECT a.role, a.expires_at,a.auth_epoch,a.auth_version,a.reconfirmed_until,a.csrf_hash,
- s.active_generation,s.data_revision,s.graph_revision,s.maintenance_job,f.initialized
+ s.active_generation,s.data_revision,s.graph_revision,s.maintenance_job,f.initialized,f.person_schema
  FROM sessions a JOIN instance_state s ON a.auth_epoch=s.auth_epoch JOIN family_settings f ON s.active_generation=f.generation
  WHERE a.token_hash=? AND a.revoked_at IS NULL AND a.expires_at>? AND a.auth_version=?`,
     hash,

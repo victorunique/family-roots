@@ -3,8 +3,8 @@ export function fixture(count = 1000) {
     "10000000-0000-4000-8000-" + String(i).padStart(12, "0");
   const people = Array.from({ length: count }, (_, i) => ({
     id: id(i),
-    nameZh: "小树" + i,
-    nameEn: "Rowan " + i,
+    surname: "小树" + i,
+    givenNames: "Rowan " + i,
     gender: i % 2 ? ("female" as const) : ("male" as const),
     version: 1,
   }));

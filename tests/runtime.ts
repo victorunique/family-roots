@@ -3,7 +3,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { unstable_splitSqlQuery } from "wrangler";
 import { credentials } from "../scripts/credentials.mjs";
 import type { Env } from "../apps/worker/src/core";
-export async function start(browser = false, production = false) {
+export async function start(
+  browser = false,
+  production = false,
+  beforePersonUpgrade?: (env: Env) => Promise<void>,
+) {
   const keys = credentials();
   const base = {
     ...keys.bindings,
@@ -61,6 +65,7 @@ export async function start(browser = false, production = false) {
     for (const name of readdirSync("migrations")
       .filter((x) => x.endsWith(".sql"))
       .sort()) {
+      if (name === "0006_person_fields.sql") await beforePersonUpgrade?.(env);
       const statements = unstable_splitSqlQuery(
         readFileSync("migrations/" + name, "utf8"),
       );

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { backupSchemaVersion } from "../../../packages/domain/version";
 import { fields } from "../../../packages/domain/graph";
 import { type C, sql, ok, fail, input, digest, mac, Problem } from "./core";
 import { binary, clean } from "./memories";
@@ -89,12 +90,75 @@ async function guarded(c: C, items: D1PreparedStatement[], sensitive = false) {
     throw e;
   }
 }
+// These statements must run in the same guarded batch as the new tree.
+function activate(
+  c: C,
+  id: string,
+  now: number,
+  action: "restore" | "upgrade",
+) {
+  return [
+    sql(
+      c,
+      "UPDATE generations SET state='retired',retired_at=? WHERE state='active'",
+      now,
+    ),
+    sql(c, "UPDATE generations SET state='active' WHERE id=?", id),
+    sql(
+      c,
+      "UPDATE instance_state SET active_generation=?,auth_epoch=auth_epoch+1 WHERE singleton=1",
+      id,
+    ),
+    sql(
+      c,
+      "INSERT INTO audit_log(generation,id,resource_type,resource_id,action,actor_role,batch_id,timestamp) VALUES(?,?,'settings','family',?,'admin',?,?)",
+      id,
+      crypto.randomUUID(),
+      action,
+      crypto.randomUUID(),
+      now,
+    ),
+  ];
+}
+
+export async function upgradeTree(c: C) {
+  input(c, z.strictObject({ confirm: z.literal("NEW_EMPTY_TREE") }));
+  const s = c.var.session;
+  if (!s.initialized || s.person_schema !== 1) fail(409, "VERSION_CONFLICT");
+  return mutate(
+    c,
+    async (add) => {
+      const id = crypto.randomUUID(),
+        now = Date.now();
+      add(
+        sql(
+          c,
+          "INSERT INTO generations(id,state,created_at) VALUES(?,'staging',?)",
+          id,
+          now,
+        ),
+        sql(
+          c,
+          "INSERT INTO family_settings(generation,person_schema,created_at,updated_at) VALUES(?,2,?,?)",
+          id,
+          now,
+          now,
+        ),
+        ...activate(c, id, now, "upgrade"),
+      );
+      return { id, version: 1 };
+    },
+    true,
+  );
+}
 export async function begin(c: C) {
   await snapshot(c);
+  if (z.object({ schemaVersion: z.literal(1) }).safeParse(c.var.body).success)
+    fail(422, "OLD_BACKUP");
   const { counts } = input(
     c,
     z.strictObject({
-      schemaVersion: z.literal(1),
+      schemaVersion: z.literal(backupSchemaVersion),
       counts: z.record(table, z.int().nonnegative()),
     }),
   );
@@ -200,6 +264,10 @@ export async function stage(c: C) {
       fail(422, "INVALID_BACKUP");
     }
     const keys = columns(name);
+    if (name === "family_settings") {
+      keys.push("person_schema");
+      for (const row of rows) row.person_schema = 2;
+    }
     if (name === "objects") {
       keys.push("object_key", "state", "created_at");
       for (const r of rows)
@@ -246,7 +314,7 @@ export async function commit(c: C) {
     `WITH RECURSIVE reach(x,y) AS (
  SELECT parent_id,child_id FROM parent_edges WHERE generation=?1 AND deleted_at IS NULL
  UNION SELECT r.x,e.child_id FROM reach r JOIN parent_edges e ON r.y=e.parent_id WHERE e.generation=?1 AND e.deleted_at IS NULL)
- SELECT 1 WHERE EXISTS(SELECT 1 FROM family_settings f WHERE generation=?1 AND logo_media_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM objects o WHERE o.generation=?1 AND o.id=f.logo_media_id AND o.mime LIKE 'image/%')) OR EXISTS(SELECT 1 FROM reach WHERE x=y
+ SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM family_settings WHERE generation=?1 AND person_schema=2) OR EXISTS(SELECT 1 FROM family_settings f WHERE generation=?1 AND logo_media_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM objects o WHERE o.generation=?1 AND o.id=f.logo_media_id AND o.mime LIKE 'image/%')) OR EXISTS(SELECT 1 FROM reach WHERE x=y
 ) OR EXISTS(SELECT 1 FROM objects o LEFT JOIN memories m ON m.generation=o.generation AND m.id=o.id WHERE o.generation=?1 AND (o.state<>'ready' OR m.id IS NULL OR m.kind<>'media')
 ) OR EXISTS(SELECT 1 FROM memories m LEFT JOIN objects o ON m.generation=o.generation AND m.id=o.id WHERE m.generation=?1 AND m.kind='media' AND o.id IS NULL
 ) OR EXISTS(SELECT 1 FROM memories m,json_each(m.payload,'$.people') j WHERE m.generation=?1 AND NOT EXISTS(SELECT 1 FROM people WHERE generation=?1 AND id=j.value)
@@ -262,25 +330,7 @@ export async function commit(c: C) {
       async (add) => {
         add(
           sql(c, "INSERT INTO import_parts VALUES(?,?,?)", id, seq, "commit"),
-          sql(
-            c,
-            "UPDATE generations SET state='retired',retired_at=? WHERE state='active'",
-            now,
-          ),
-          sql(c, "UPDATE generations SET state='active' WHERE id=?", id),
-          sql(
-            c,
-            "UPDATE instance_state SET active_generation=?,auth_epoch=auth_epoch+1 WHERE singleton=1",
-            id,
-          ),
-          sql(
-            c,
-            "INSERT INTO audit_log(generation,id,resource_type,resource_id,action,actor_role,batch_id,timestamp) VALUES(?,?,'settings','family','restore','admin',?,?)",
-            id,
-            crypto.randomUUID(),
-            crypto.randomUUID(),
-            now,
-          ),
+          ...activate(c, id, now, "restore"),
         );
         return { id, version: 1 };
       },
@@ -311,8 +361,8 @@ export async function maintenance(c: C) {
   const s = c.var.session;
   const rows = await sql(
     c,
-    `SELECT g.id,g.created_at,g.state,i.seq,(i.owner=? AND i.revision=?) AS resumable
- FROM generations g LEFT JOIN imports i ON i.id=g.id
+    `SELECT g.id,g.created_at,g.state,i.seq,f.person_schema AS personSchema,(i.owner=? AND i.revision=?) AS resumable
+ FROM generations g LEFT JOIN family_settings f ON f.generation=g.id LEFT JOIN imports i ON i.id=g.id
  WHERE g.state IN ('retired','staging','abandoned') ORDER BY g.created_at`,
     s.hash,
     s.data_revision,

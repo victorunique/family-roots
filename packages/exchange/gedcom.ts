@@ -1,6 +1,6 @@
 import { type Dataset, type Row, columns, check } from "./model";
 import { bounds, partialDate, type PartialDate } from "../domain/date";
-import { fields } from "../domain/graph";
+import { fields, normalText } from "../domain/graph";
 const months = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
 type Node = {
   tag: string;
@@ -72,7 +72,11 @@ export function importGed(text: string, base: Dataset) {
     updated_at: now,
     deleted_at: null,
   };
-  const personName = new Set(d.people.map((x) => x.name_zh || x.name_en));
+  const nameKey = (given: unknown, surname: unknown) =>
+    JSON.stringify([normalText(String(given)), normalText(String(surname))]);
+  const personName = new Set(
+    d.people.map((x) => nameKey(x.given_names, x.surname)),
+  );
   function calendar(text: string) {
     const m = /^(?:(?:(\d{1,2}) )?([A-Z]{3}) )?(\d{1,4})$/.exec(text);
     if (!m) return;
@@ -120,32 +124,43 @@ export function importGed(text: string, base: Dataset) {
       original: node.value.slice(0, 200),
     });
   }
+  let unparsedNames = 0;
   const byRef = new Map<string, Node>();
   for (const n of children(root, "INDI")) {
     check(n.ref);
     const id = crypto.randomUUID();
     ids.set(n.ref, id);
     byRef.set(n.ref, n);
-    const name = first(n, "NAME"),
-      full = (
-        name?.value || [value(name, "GIVN"), value(name, "SURN")].join(" ")
-      )
-        .replaceAll("/", "")
-        .trim()
-        .replaceAll("@@", "@");
-    if (personName.has(full)) warn(n);
-    personName.add(full);
+    const name = first(n, "NAME");
+    const text = (s: string) => s.trim().replaceAll("@@", "@");
+    const raw = name?.value ?? "";
+    const parts = /^([^/]*)\/([^/]+)\/\s*$/.exec(raw);
+    const given = text(value(name, "GIVN") || parts?.[1] || "");
+    const surname = text(value(name, "SURN") || parts?.[2] || "");
+    const named =
+      !!given && !!surname && given.length <= 200 && surname.length <= 200;
+    const fallback = named
+      ? ""
+      : text(raw.replaceAll("/", "")) ||
+        [given, surname].filter(Boolean).join(" ");
+    if (named) {
+      const key = nameKey(given, surname);
+      if (personName.has(key)) warn(n);
+      personName.add(key);
+    } else if (fallback && name) {
+      if (fallback.length > 200) throw Error("GED_NAME_TOO_LONG #" + name.line);
+      unparsedNames++;
+      warn(name);
+    }
     children(n, "NAME").slice(1).forEach(warn);
-    const chinese = /\p{Script=Han}/u.test(full);
     const p: Row = Object.fromEntries(columns("people").map((k) => [k, null]));
     const birth = first(n, "BIRT"),
       death = first(n, "DEAT"),
       sex = value(n, "SEX");
     Object.assign(p, defaults, {
       id,
-      name_en: chinese ? "" : full,
-      name_zh: chinese ? full : "",
-      surname: value(name, "SURN") || name?.value.split("/")[1] || null,
+      given_names: named ? given : "",
+      surname: named ? surname : "",
       gender: sex === "M" ? "male" : sex === "F" ? "female" : "unknown",
       life_status: death && death.value !== "N" ? "deceased" : "unknown",
       birth_date_json: date(birth),
@@ -155,8 +170,10 @@ export function importGed(text: string, base: Dataset) {
     if (first(death, "PLAC")) warn(first(death, "PLAC")!);
     if (sex && !["M", "F", "U"].includes(sex)) warn(first(n, "SEX")!);
     const aliases = [...children(name, "NICK"), ...children(n, "_AKA")];
+    if (fallback && name) aliases.unshift(name);
     for (const [index, alias] of aliases.entries()) {
-      const text = alias.value.trim().replaceAll("@@", "@");
+      const text =
+        alias === name ? fallback : alias.value.trim().replaceAll("@@", "@");
       if (index >= 32 || !text || text.length > 200) {
         warn(alias);
         continue;
@@ -251,7 +268,7 @@ export function importGed(text: string, base: Dataset) {
         )
           warn(n);
       }
-  return { d, warnings, version, families: families.size };
+  return { d, warnings, version, families: families.size, unparsedNames };
 }
 export function exportGed(d: Dataset, version: "5.5.1" | "7.0") {
   const lines = ["0 HEAD", "1 SOUR FamilyRoots", "1 GEDC", "2 VERS " + version],
@@ -338,16 +355,19 @@ export function exportGed(d: Dataset, version: "5.5.1" | "7.0") {
   }
   for (const [id, p] of people) {
     lines.push("0 " + ref(id) + " INDI");
-    if (p.name_zh || p.name_en)
-      lines.push("1 NAME " + clean(p.name_zh || p.name_en));
+    if (p.given_names && p.surname) {
+      lines.push(
+        "1 NAME " + clean(p.given_names) + " /" + clean(p.surname) + "/",
+        "2 GIVN " + clean(p.given_names),
+        "2 SURN " + clean(p.surname),
+      );
+    }
     const aliases = d.person_names.filter(
       (n) => n.person_id === id && n.deleted_at === null,
     );
-    if (!p.name_zh && !p.name_en && (p.surname || aliases.length))
-      lines.push("1 NAME");
-    if (p.surname) lines.push("2 SURN " + clean(p.surname));
+    if (!p.given_names && aliases.length) lines.push("1 NAME");
     for (const alias of aliases) lines.push("2 NICK " + clean(alias.value));
-    if (p.name_zh && p.name_en) warnings.push("NAME " + id);
+    if (p.biography) warnings.push("Biography " + id);
     if (p.gender === "other") warnings.push("SEX " + id);
     if (role(id)) lines.push("1 SEX " + (p.gender === "male" ? "M" : "F"));
     for (const [tag, k] of [

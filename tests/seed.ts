@@ -8,7 +8,7 @@ export async function seed(env: Env) {
   for (const [data, sql] of [
     [
       people,
-      `INSERT INTO people(generation,id,name_en,name_zh,gender,created_at,updated_at) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.nameEn'),json_extract(value,'$.nameZh'),json_extract(value,'$.gender'),1,1 FROM json_each(?)`,
+      `INSERT INTO people(generation,id,given_names,surname,gender,created_at,updated_at) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.givenNames'),json_extract(value,'$.surname'),json_extract(value,'$.gender'),1,1 FROM json_each(?)`,
     ],
     [
       edges,

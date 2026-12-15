@@ -12,7 +12,7 @@ test.describe("local throttled first screen", () => {
       try {
         await seed(env);
         await env.DB.prepare(
-          "UPDATE family_settings SET initialized=1,name_en='Oak'",
+          "UPDATE family_settings SET initialized=1,person_schema=2,name_en='Oak'",
         ).run();
         await page.setViewportSize({ width, height: 820 });
         const session = await page.context().newCDPSession(page);
@@ -34,7 +34,10 @@ test.describe("local throttled first screen", () => {
           .click();
         await response;
         const startTime = performance.now();
-        const row = page.getByRole("link", { name: "Rowan 0", exact: true });
+        const row = page.getByRole("link", {
+          name: "Rowan 0 小树0",
+          exact: true,
+        });
         await row.click({ trial: true });
         const elapsed = performance.now() - startTime;
         console.log("first usable family link ms", width, elapsed);

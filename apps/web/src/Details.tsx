@@ -94,7 +94,7 @@ export function Details({
         </label>
       )}
       {fields
-        .filter((k) => k !== "gender")
+        .filter((k) => k !== "gender" && k !== "surname")
         .map((k) => (
           <fieldset key={k}>
             <legend>{t(k)}</legend>
@@ -112,8 +112,9 @@ export function Details({
               </select>
             ) : k === "birthDate" || k === "deathDate" ? (
               <DateEditor value={p[k]} set={(v) => update(k, v)} />
-            ) : k === "bioEn" || k === "bioZh" ? (
+            ) : k === "biography" ? (
               <textarea
+                maxLength={4096}
                 aria-label={t(k)}
                 value={p[k] ?? ""}
                 onChange={(e) => update(k, e.target.value)}

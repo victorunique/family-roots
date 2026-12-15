@@ -14,3 +14,36 @@ test("safe links and input defaults", () => {
       .success,
   ).toBe(false);
 });
+
+test("names are both required unless explicitly unknown, and obsolete fields are rejected", () => {
+  const named = { givenNames: "  John Paul ", surname: " van Dam " };
+  expect(personInput.parse(named)).toMatchObject({
+    givenNames: "John Paul",
+    surname: "van Dam",
+  });
+  for (const bad of [
+    { givenNames: "A" },
+    { surname: "王" },
+    { ...named, surname: " " },
+    { ...named, givenNames: "  " },
+    { ...named, unknown: true },
+  ]) {
+    expect(personInput.safeParse(bad).success).toBe(false);
+  }
+  for (const field of [
+    "nameZh",
+    "nameEn",
+    "pinyin",
+    "ancestralPlace",
+    "bioZh",
+    "bioEn",
+  ]) {
+    expect(
+      personInput.safeParse({ ...named, [field]: "obsolete" }).success,
+    ).toBe(false);
+    expect(
+      personInput.safeParse({ ...named, visibility: { [field]: "family" } })
+        .success,
+    ).toBe(false);
+  }
+});

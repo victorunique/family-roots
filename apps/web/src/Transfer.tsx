@@ -1,4 +1,8 @@
-import { appVersion } from "../../../packages/domain/version";
+import { displayName } from "../../../packages/domain/graph";
+import {
+  appVersion,
+  backupSchemaVersion,
+} from "../../../packages/domain/version";
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
@@ -135,7 +139,7 @@ export default function Transfer({
   const { pathname } = useLocation(),
     exportOnly = pathname === "/admin/data/export",
     importOnly = pathname.startsWith("/admin/data/import");
-  const { t } = useTranslation(),
+  const { t, i18n } = useTranslation(),
     [busy, wait] = useState(false),
     [status, info] = useState(""),
     [error, fail] = useState<unknown>(),
@@ -151,11 +155,20 @@ export default function Transfer({
     [choices, choose] = useState<Choices>({}),
     [mode, change] = useState("replaceTree"),
     [job, remember] = useState("");
+  const label = (row: Row) =>
+    displayName(
+      {
+        givenNames: String(row.given_names ?? ""),
+        surname: String(row.surname ?? ""),
+      },
+      i18n.language,
+    ) || t("relative");
   const [copies, list] = useState<
     {
       id: string;
       state: string;
       resumable: number;
+      personSchema?: number;
       created_at: number;
       seq: number;
     }[]
@@ -190,12 +203,16 @@ export default function Transfer({
     } catch (e) {
       if (e instanceof Error && /^GEDCOM #\d+$/.test(e.message))
         report([e.message]);
+      if (e instanceof Error && /^GED_NAME_TOO_LONG #\d+$/.test(e.message)) {
+        report(["NAME " + e.message.split(" ")[1]]);
+        e = new Failure("GED_NAME_TOO_LONG");
+      }
       fail(
         e instanceof Failure
           ? e
           : new Failure(
-              e instanceof Error && e.message === "UTF8"
-                ? "UTF8"
+              e instanceof Error && ["UTF8", "OLD_BACKUP"].includes(e.message)
+                ? e.message
                 : "INVALID_BACKUP",
             ),
       );
@@ -235,14 +252,18 @@ export default function Transfer({
     const current = await collect(s);
     if (files.length === 1 && /\.ged(com)?$/i.test(files[0]!.name)) {
       check(files[0]!.size <= 8000000 && !empty);
-      const { d, warnings, families } = importGed(
+      const { d, warnings, families, unparsedNames } = importGed(
         new TextDecoder("utf-8", { fatal: true }).decode(
           await files[0]!.arrayBuffer(),
         ),
         current.d,
       );
       validateData(d);
-      report(warnings);
+      report(
+        unparsedNames
+          ? [t("gedReviewNames", { n: unparsedNames }), ...warnings]
+          : warnings,
+      );
       setPreview(
         t("gedCounts", {
           people: d.people.length - current.d.people.length,
@@ -281,7 +302,7 @@ export default function Transfer({
         await api<{ id: string }>(
           "admin/import?revision=" + source.revision,
           s,
-          { counts: counts(source.d), schemaVersion: 1 },
+          { counts: counts(source.d), schemaVersion: backupSchemaVersion },
         )
       ).id;
     remember(id);
@@ -296,7 +317,9 @@ export default function Transfer({
           <Link to="/admin/data/import">{t("laterImport")}</Link>
         </div>
       )}
-      <p>FamilyRoots {appVersion} · Schema 1</p>
+      <p>
+        FamilyRoots {appVersion} · Schema {backupSchemaVersion}
+      </p>
       <p>{t("privacyNote")}</p>
       <ErrorBox error={error} />
       <p role="status">{status}</p>
@@ -329,7 +352,8 @@ export default function Transfer({
         <>
           {copies.map((r) => (
             <div className="row" key={r.id}>
-              {t(r.state)} · {new Date(r.created_at).toLocaleString()}
+              {t(r.state)} {r.personSchema && " · Schema " + r.personSchema} ·{" "}
+              {new Date(r.created_at).toLocaleString()}
               {!!r.resumable && !source && (
                 <Link to={"/admin/data/import/" + r.id}>
                   {t("resume")} · {r.seq}
@@ -422,7 +446,7 @@ export default function Transfer({
           {pending.rows.map(({ id, local, incoming }) => (
             <details key={id} open={!choices[id]}>
               <summary>
-                {String(local.name_zh || local.name_en || id)} · {id}
+                {label(local)} · {id}
               </summary>
               <label>
                 {t("chooseProfile")}
@@ -439,11 +463,10 @@ export default function Transfer({
                     {t("chooseProfile")}
                   </option>
                   <option value="local">
-                    {t("localProfile")} · {local.name_zh} {local.name_en}
+                    {t("localProfile")} · {label(local)}
                   </option>
                   <option value="incoming">
-                    {t("incomingProfile")} · {incoming.name_zh}{" "}
-                    {incoming.name_en}
+                    {t("incomingProfile")} · {label(incoming)}
                   </option>
                 </select>
               </label>

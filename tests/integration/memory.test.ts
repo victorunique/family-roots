@@ -12,7 +12,8 @@ test("private uploads, story dependencies, restore, conflict and purge", async (
   const patch = { method: "PATCH", version: 1 },
     del = { method: "DELETE", version: 1 };
   await a.req("settings", { nameEn: "Oak", timezone: "UTC" }, patch);
-  const id = (await a.req("people", { nameEn: "Robin" })).data!.id!;
+  const id = (await a.req("people", { givenNames: "Robin", surname: "Oak" }))
+    .data!.id!;
   const upload = (text = "%PDF-1.4\n%%EOF") =>
     a.req("media", new Blob([text]), {
       headers: {
@@ -127,7 +128,8 @@ test("restoring an edge cannot close a cycle", async ({ onTestFinished }) => {
     { nameEn: "Oak", timezone: "UTC" },
     { method: "PATCH", version: 1 },
   );
-  const person = async () => (await a.req("people", { nameEn: "P" })).data!.id!;
+  const person = async () =>
+    (await a.req("people", { givenNames: "P", surname: "Oak" })).data!.id!;
   const x = await person(),
     y = await person();
   const edge = (parentId: string, childId: string) =>

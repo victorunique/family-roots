@@ -8,6 +8,12 @@ Bilingual, self-hosted family tree for one household. Version 1.0.0 is under rev
 
 Follow the [Cloudflare dashboard guide](docs/cloudflare-setup.md) to configure one production instance (`FR_ENV=production`) and connect GitHub. Set `pnpm build:cloudflare` and `pnpm deploy:cloudflare` as the platform commands. Cloudflare builds, applies reviewed migrations and deploys every push to `main`. Setup needs no local development tools. Then follow the [acceptance checklist](docs/ga-checklist.md).
 
+## Person profiles and upgrades
+
+Enter both Given name(s) and Surname in any language, or select Name unknown to leave both blank. English shows given names first. Chinese shows the surname first and joins all-Han names without a space. Search accepts either order and nicknames. Surnames are shared by default and can be hidden individually. The single Biography in Additional details starts private. Kinship terms retain pinyin.
+
+**Upgrading a test tree requires administrator action.** This release accepts only Schema 2 backups. Existing Schema 1 trees cannot be opened here. Confirm the switch to an empty tree, sign in again and set it up. Deleting the old copy requires separate confirmation. See the [upgrade instructions](docs/deployment.md).
+
 ## Optional local development
 
 Use Node 24.24.0 and pnpm 10.32.1.

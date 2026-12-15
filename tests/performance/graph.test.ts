@@ -45,7 +45,7 @@ test("local warm 1000-person search and two-way query p95", () => {
     return times.sort((a, b) => a - b)[18]!;
   };
   const lookup = measure((i) =>
-    expect(search(people, "Rowan " + (400 + i))[0]?.nameEn).toBe(
+    expect(search(people, "Rowan " + (400 + i))[0]?.givenNames).toBe(
       "Rowan " + (400 + i),
     ),
   );

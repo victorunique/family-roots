@@ -65,13 +65,15 @@
 
 ## 单一生产部署
 
-2026-12-15 · 根据[生产部署决策](adr/004-production.md)，FamilyRoots 1.0.0 只保留一个生产构建与一个登录入口。原演示范围撤销，S26 不再交付。更新后追踪 72 项 FR、15 项 NFR 和 26 个视图。以下为本地证据，手工验收仍需逐项记录。
+2026-12-15 · 根据[生产部署决策](adr/004-production.md)，FamilyRoots 1.0.0 只保留一个生产构建与一个登录入口。原演示范围撤销，S26 不再交付。更新后追踪 72 项 FR、15 项 NFR 和 26 个视图。以下为人物资料升级至 Schema 2 后的本地证据，手工验收仍需逐项记录。
 
 | 检查 | 结果 |
 | --- | --- |
-| `pnpm test:cloudflare` | 模拟 main 构建，检查绑定、代码、类型和双角色认证，编译 Worker 与网页，Wrangler dry run 成功。本地 D1 依次执行五个迁移，再次执行无新增迁移。模拟目标变化及迁移失败时未调用发布步骤 |
-| `pnpm verify` | 19 个 Vitest 文件共 300 项通过。业务代码行覆盖率 87.59%，称谓引擎行 99.49%、分支 98.38%。主 JS 522.01 kB，gzip 165.58 kB，仍有超过 500 kB 的构建提示 |
+| `pnpm test:cloudflare` | 模拟 main 构建，检查绑定、代码、类型和双角色认证，编译 Worker 与网页，Wrangler dry run 成功。本地 D1 依次执行六个迁移，再次执行无新增迁移。模拟目标变化及迁移失败时未调用发布步骤 |
+| `pnpm verify` | 21 个 Vitest 文件共 310 项通过。业务代码行覆盖率 87.58%，称谓引擎行 99.49%、分支 98.38%。主 JS 524.42 kB，gzip 166.50 kB，仍有超过 500 kB 的构建提示 |
 | `pnpm test:production` | 30 项通过，已计入全量测试。生产配置和认证测试纳入每次云端构建。在临时存储检查凭证、角色、未登录拒绝访问、User 写入拒绝、来源限制、缺失绑定及会话撤销 |
-| 浏览器 | 11 项通过，另有 4 项 Chromium 专属限速用例在 Firefox 与 WebKit 按条件跳过。Chromium、Firefox 和 WebKit 使用本机 HTTPS 打开编译后的 Worker，覆盖未登录直达、User 登录、Secure 与 HttpOnly、刷新、退出和 Admin 初始化入口 |
+| 浏览器 | 14 项通过，另有 4 项 Chromium 专属限速用例在 Firefox 与 WebKit 按条件跳过。Chromium、Firefox 和 WebKit 使用本机 HTTPS 打开编译后的 Worker，覆盖未登录直达、User 登录、Secure 与 HttpOnly、刷新、退出和 Admin 初始化入口 |
+
+新增本地测试覆盖姓名必填与未知人物、语言切换、姓氏隐私、混合语言简介、搜索、历史回退、Schema 2 备份及 GEDCOM 姓名映射。升级测试使用迁移 0006 前写入的虚构记录，验证旧树隔离、管理员确认、会话失效和新树初始化。旧副本删除测试包含模拟 R2 故障后重试，核对人物、历史、回收站和文件清理结果。
 
 本次未操作 Cloudflare 账户。GitHub 自动触发、远程迁移、真实绑定、HTTPS 域名及两种口令仍须按[生产指南](cloudflare-setup.zh-CN.md)和[手工验收单](ga-checklist.md)核对。负责人签收后才创建发布标签。

@@ -35,22 +35,41 @@ test("sign in, create, persist, sign out, switch role", async ({
     await page.getByLabel("Family name in English").fill("Oak family");
     await button("Continue").click();
     await button("Continue").click();
-    await page.getByLabel("English name").fill("Robin");
+    await page.getByLabel("Given name(s)").fill("Robin");
+    await page.getByLabel("Surname", { exact: true }).fill("Oak");
     await page
       .getByRole("combobox", { name: "Gender", exact: true })
       .selectOption("female");
-    await page.getByLabel("Only administrators").check();
+    await page.getByLabel("Only administrators can see surname").check();
+    await page.getByLabel("Only administrators can see gender").check();
     await button("Create family tree").click();
-    await expect(page.getByText("Robin", { exact: true })).toBeVisible();
+    await expect(page.getByText("Robin Oak", { exact: true })).toBeVisible();
+    await button("简体中文").click();
+    await expect(page.getByText("Oak Robin", { exact: true })).toBeVisible();
+    await button("English").click();
     await page.reload();
     await expect(page.getByText("Female", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Add a person" }).click();
-    await page.getByLabel("English name").fill("Alex");
+    await page.getByLabel("Given name(s)").fill("Alex");
+    await page.getByLabel("Surname", { exact: true }).fill("Oak");
+    await page.getByText("Additional details").click();
+    await page.getByLabel("Biography").fill("中英文 Biography");
     await page
       .getByRole("combobox", { name: "Gender", exact: true })
       .selectOption("male");
     await button("Save").click();
-    await page.getByRole("link", { name: "Alex" }).click();
+    await page.getByRole("link", { name: "People", exact: true }).click();
+    await page.getByLabel("Search by name or nickname").fill("Oak Alex");
+    await page.getByRole("link", { name: "Alex Oak", exact: true }).click();
+    await expect(
+      page.getByText("中英文 Biography", { exact: false }).first(),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Edit", exact: true }).click();
+    await page.getByLabel("Given name(s)").fill("Alex Lee");
+    await button("Save").click();
+    await expect(
+      page.getByRole("heading", { name: "Alex Lee Oak" }),
+    ).toBeVisible();
     await button("Add a relative").click();
     await page
       .getByRole("combobox", { name: "Person", exact: true })
@@ -83,7 +102,7 @@ test("sign in, create, persist, sign out, switch role", async ({
       return readFile(await (await download).path());
     };
     const svg = (await file("SVG")).toString();
-    expect(svg).toContain("Robin");
+    expect(svg).toContain("Robin Oak");
     expect(svg).not.toMatch(/script|href=|onload=/i);
     expect((await file("PNG")).subarray(1, 4).toString()).toBe("PNG");
     await expect(
@@ -137,11 +156,12 @@ test("sign in, create, persist, sign out, switch role", async ({
     await expect(pass).toBeVisible({ timeout: 15000 });
     await pass.fill(keys.admin);
     await button("Sign in").click();
-    await expect(page.getByText("Robin", { exact: true })).toBeVisible();
+    await expect(page.getByText("Robin Oak", { exact: true })).toBeVisible();
     await button("Sign out").click();
     await pass.fill(keys.viewer);
     await button("Sign in").click();
     await expect(page.getByText("Robin", { exact: true })).toBeVisible();
+    await expect(page.getByText("Robin Oak", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Female", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Administration")).toHaveCount(0);
     for (const width of [320, 390, 768, 1024, 1366, 1920]) {
@@ -157,6 +177,42 @@ test("sign in, create, persist, sign out, switch role", async ({
     const response = await page.goto(url + "/api/v1/media/missing");
     expect(response?.status()).toBe(404);
     expect(response?.headers()["content-type"]).toContain("application/json");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("administrator confirms the legacy tree switch before setting up a new family", async ({
+  page,
+}) => {
+  const { mf, url, keys } = await start(true, false, async ({ DB }) => {
+    await DB.prepare(
+      "UPDATE family_settings SET initialized=1,name_en='Legacy'",
+    ).run();
+  });
+  try {
+    await page.goto(url);
+    const pass = page.getByLabel("Passcode", { exact: true });
+    const login = async () => {
+      await pass.fill(keys.admin);
+      await pass.press("Enter");
+    };
+    await login();
+    const upgrade = page.getByRole("button", { name: "Start an empty tree" });
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await upgrade.click();
+    await expect(upgrade).toBeVisible();
+    page.once("dialog", (dialog) => dialog.accept());
+    await upgrade.click();
+    const confirm = page.locator("dialog input[type=password]");
+    await confirm.fill(keys.admin);
+    await confirm.press("Enter");
+    await login();
+    await expect(page.getByLabel("Family name in English")).toHaveValue("");
+    await page.getByRole("link", { name: "Backups & migration" }).click();
+    await expect(
+      page.locator(".row").filter({ hasText: "Schema 1" }),
+    ).toHaveCount(1);
   } finally {
     await mf.dispose();
   }
