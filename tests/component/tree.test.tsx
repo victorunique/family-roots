@@ -7,7 +7,7 @@ import {
   cleanup,
   waitFor,
 } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ComponentType } from "react";
 import { MemoryRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import "../../packages/i18n";
@@ -19,34 +19,49 @@ import {
   occurrences,
 } from "../../apps/web/src/graph";
 import type { Graph } from "../../packages/domain/graph";
+
 vi.mock("@xyflow/react", () => ({
   ReactFlow: ({
     nodes,
+    nodeTypes,
     onNodeClick,
   }: {
-    nodes: { id: string; data: { label: ReactNode } }[];
+    nodes: { id: string; type?: string; data: Record<string, unknown> }[];
+    nodeTypes?: Record<
+      string,
+      ComponentType<{ data: Record<string, unknown> }>
+    >;
     onNodeClick: (e: unknown, n: unknown) => void;
   }) => (
     <div>
-      {nodes.map((n) => (
-        <button
-          key={n.id}
-          data-testid={"node" + n.id}
-          onClick={(e) => onNodeClick(e, n)}
-        >
-          {n.data.label}
-        </button>
-      ))}
+      {nodes.map((n) => {
+        const Custom = n.type && nodeTypes ? nodeTypes[n.type] : undefined;
+        return (
+          <div
+            key={n.id}
+            role="button"
+            tabIndex={0}
+            data-testid={"node" + n.id}
+            onClick={(e) => onNodeClick(e, n)}
+          >
+            {Custom ? <Custom data={n.data} /> : String(n.data.name ?? n.id)}
+          </div>
+        );
+      })}
     </div>
   ),
+  Handle: () => null,
+  Position: { Top: "top", Bottom: "bottom", Left: "left", Right: "right" },
   Background: () => null,
-  Controls: () => null,
+  BackgroundVariant: { Dots: "dots" },
 }));
+
 afterEach(() => {
   cleanup();
   reset();
   vi.unstubAllGlobals();
 });
+
 const graph: Graph = {
   people: ["A", "B", "C", "D", "E"].map((id) => ({
     id,
@@ -70,6 +85,26 @@ const graph: Graph = {
   })),
   overrides: [],
 };
+
+function stubWorker() {
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage?: (e: unknown) => void;
+      postMessage(data: { children?: { id: string }[] }) {
+        if (!data.children) return;
+        queueMicrotask(() =>
+          this.onmessage?.({
+            data: data.children!.map((n, i) => ({ ...n, x: i, y: i })),
+          }),
+        );
+      }
+      terminate() {}
+    },
+  );
+  vi.stubGlobal("fetch", async () => Response.json({ data: [] }));
+}
+
 test("inferred siblings, branch collapse and same-generation positions", () => {
   const ids = neighbourhood(graph, "B", 1, true, new Set());
   expect(ids).toEqual(["B", "A", "C", "D"]);
@@ -92,25 +127,64 @@ test("inferred siblings, branch collapse and same-generation positions", () => {
   expect(point("B").x).not.toBe(point("C").x);
   expect(point("D").y).toBeGreaterThan(point("C").y);
 });
-test("keyboard selection, branch expansion, density, depth and two-person query", async () => {
-  vi.stubGlobal(
-    "Worker",
-    class {
-      onmessage?: (e: unknown) => void;
-      postMessage(data: { children: { id: string }[] }) {
-        if (!data.children) return;
-        queueMicrotask(() =>
-          this.onmessage?.({
-            data: data.children.map((n, i) => ({ ...n, x: i, y: i })),
-          }),
-        );
-      }
-      terminate() {}
-    },
-  );
-  vi.stubGlobal("fetch", async () => Response.json({ data: [] }));
+
+test("node selection, inspector, settings popover, fold, and on-node add relative", async () => {
+  stubWorker();
   const centre = vi.fn(),
-    select = vi.fn();
+    select = vi.fn(),
+    onAddRelative = vi.fn();
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={queries}>
+        <Tree
+          graph={graph}
+          s={{ role: "admin", csrfToken: "test", expiresAt: 1 }}
+          f={{ timezone: "UTC" }}
+          label={(p) => p.givenNames}
+          centre={centre}
+          select={select}
+          focus="B"
+          mode="centred"
+          onAddRelative={onAddRelative}
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  const click = async (text: string) =>
+    fireEvent.click(await screen.findByText(text));
+
+  fireEvent.click(await screen.findByTestId("nodeC"));
+  await click("Set as focus person");
+  await click("View relationship");
+  expect(centre).toHaveBeenCalledWith("C");
+  expect(select).toHaveBeenCalledWith("B", "C");
+
+  // Direct manipulation "+" anchor on node B
+  fireEvent.click(screen.getByLabelText("Add child (B)"));
+  expect(onAddRelative).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "B" }),
+    "child",
+  );
+
+  // Settings popover controls density & generations
+  await click("View settings");
+  await click("Detailed");
+  await waitFor(() =>
+    expect(screen.getByTestId("nodeD").textContent).toContain("1990"),
+  );
+  await click("+");
+  await click("−");
+
+  // Fold / Expand from inspector
+  await click("Fold branch");
+  await waitFor(() => expect(screen.queryByTestId("nodeD")).toBeNull());
+  await click("Expand branch");
+  await screen.findByTestId("nodeA");
+});
+
+test("in-canvas A/B relationship selection mode picks two nodes and queries", async () => {
+  stubWorker();
+  const select = vi.fn();
   render(
     <MemoryRouter>
       <QueryClientProvider client={queries}>
@@ -119,7 +193,7 @@ test("keyboard selection, branch expansion, density, depth and two-person query"
           s={{ role: "viewer", csrfToken: "test", expiresAt: 1 }}
           f={{ timezone: "UTC" }}
           label={(p) => p.givenNames}
-          centre={centre}
+          centre={vi.fn()}
           select={select}
           focus="B"
           mode="centred"
@@ -127,25 +201,13 @@ test("keyboard selection, branch expansion, density, depth and two-person query"
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  const click = async (text: string) =>
-    fireEvent.click(await screen.findByText(text));
-  fireEvent.click(await screen.findByTestId("nodeC"));
-  await click("Set as focus person");
-  await click("View relationship");
-  expect(centre).toHaveBeenCalledWith("C");
-  expect(select).toHaveBeenCalledWith("B", "C");
-  await click("Detailed");
-  await waitFor(() =>
-    expect(screen.getByTestId("nodeD").textContent).toContain("1990"),
-  );
-  await click("Fold branch");
-  await waitFor(() => expect(screen.queryByTestId("nodeD")).toBeNull());
-  await click("Expand branch");
-  await screen.findByTestId("nodeA");
-  await click("+");
-  await click("−");
-  await screen.findByTestId("nodeA");
+  fireEvent.click(await screen.findByText("Find relationship"));
+  fireEvent.click(await screen.findByTestId("nodeA"));
+  fireEvent.click(await screen.findByTestId("nodeD"));
+  fireEvent.click(screen.getByRole("button", { name: "View relationship" }));
+  expect(select).toHaveBeenCalledWith("A", "D");
 });
+
 test("generation conflicts use a linked display copy without changing the person", () => {
   const input = [
     { id: "A", x: 16, y: 16 },

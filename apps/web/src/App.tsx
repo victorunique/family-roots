@@ -25,17 +25,26 @@ import {
   LogOut,
   UsersRound,
   UserPlus,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Ellipsis,
+  Network,
+  Waypoints,
+  BookOpen,
+  ArrowRight,
+  Database,
+  History,
+  HeartHandshake,
+  X,
 } from "lucide-react";
 import { preference, save } from "../../../packages/i18n";
 import type { Person, Session, Settings } from "../../../packages/domain";
 import { api, Failure, reset, safePath, queries } from "./api";
 import { Login, Editor, ErrorBox } from "./Forms";
-import { Network, Waypoints } from "lucide-react";
 import { Explore, useExplorer } from "./Explore";
 import { displayName } from "../../../packages/domain/graph";
 import { loadGraph } from "./graph";
 import { Grove } from "./Grove";
-import { BookOpen } from "lucide-react";
 import { Timeline, Portrait } from "./Timeline";
 const Memories = lazy(() => import("./Memories"));
 const Transfer = lazy(() => import("./Transfer"));
@@ -164,6 +173,8 @@ function Family({ s }: { s: Session }) {
     enabled: !!settings.data?.initialized,
   });
   const [saved, mark] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const done = () => {
     void queries.invalidateQueries();
     navigate("/");
@@ -217,92 +228,237 @@ function Family({ s }: { s: Session }) {
     return <Navigate to="/" replace />;
   const list = people.data?.people ?? (pathname === "/" ? first : undefined);
   const context = { s, people: list ?? [], label, zone: f.timezone };
+  const isTreeRoute = pathname === "/tree" || pathname === "/tree/print";
+  const focusPerson = list?.find((p) => p.id === explorer.options.focus);
   const add = (
     <Link className="primary" to="/admin/people/new">
-      <UserPlus />
+      <UserPlus aria-hidden="true" />
       {t(list?.length ? "add" : "addFirst")}
     </Link>
   );
+  const navItems = [
+    ["/", "home", House],
+    ["/tree", "tree", Network],
+    ["/people", "people", UsersRound],
+    ["/relationships", "kin", Waypoints],
+    ["/memories", "memories", BookOpen],
+    ...(admin ? [["/admin", "admin", Settings2] as const] : []),
+  ] as const;
+
   return (
-    <div className="shell">
-      <nav>
-        {[
-          ["/", "home", House],
-          ["/tree", "tree", Network],
-          ["/people", "people", UsersRound],
-          ["/relationships", "kin", Waypoints],
-          ["/memories", "memories", BookOpen],
-          ...(admin ? [["/admin", "admin", Settings2] as const] : []),
-        ].map(([to, k, Icon]) => (
+    <div
+      className={
+        "shell" +
+        (navCollapsed ? " nav-collapsed" : "") +
+        (isTreeRoute ? " shell-tree" : "")
+      }
+    >
+      <nav aria-label="Main navigation">
+        {navItems.map(([to, k, Icon], idx) => (
           <NavLink
-            key={String(to)}
-            to={String(to)}
+            key={to}
+            to={to}
             end={to === "/"}
-            onClick={() => mark(false)}
+            className={idx >= 4 ? "nav-desktop-only" : ""}
+            title={navCollapsed ? t(k) : ""}
+            onClick={() => {
+              mark(false);
+              setMoreOpen(false);
+            }}
           >
-            <Icon />
-            {t(String(k))}
+            <Icon aria-hidden="true" />
+            <span>{t(k)}</span>
           </NavLink>
         ))}
+        <button
+          type="button"
+          className="nav-more-btn"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((v) => !v)}
+        >
+          <Ellipsis aria-hidden="true" />
+          <span>{t("more")}</span>
+        </button>
+        <button
+          type="button"
+          className="nav-collapse-btn"
+          aria-label={t(navCollapsed ? "expandNav" : "collapseNav")}
+          title={t(navCollapsed ? "expandNav" : "collapseNav")}
+          onClick={() => setNavCollapsed((v) => !v)}
+        >
+          {navCollapsed ? (
+            <PanelLeftOpen aria-hidden="true" />
+          ) : (
+            <PanelLeftClose aria-hidden="true" />
+          )}
+        </button>
       </nav>
-      <div className="workspace">
+      {moreOpen && (
+        <div
+          className="mobile-sheet-backdrop"
+          onClick={() => setMoreOpen(false)}
+        >
+          <div
+            className="mobile-sheet"
+            role="dialog"
+            aria-label={t("more")}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mobile-sheet-head">
+              <strong>{t("more")}</strong>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t("close")}
+                onClick={() => setMoreOpen(false)}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mobile-sheet-links">
+              {navItems.slice(4).map(([to, k, Icon]) => (
+                <Link
+                  key={to}
+                  to={to}
+                  onClick={() => {
+                    mark(false);
+                    setMoreOpen(false);
+                  }}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{t(k)}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <div className={isTreeRoute ? "workspace workspace-tree" : "workspace"}>
         {saved && <p role="status">{t("done")}</p>}
-        {pathname === "/" || pathname === "/people" ? (
-          <>
-            <div className="hero">
-              <div>
-                {f.logoMediaId && (
-                  <img
-                    className="avatar"
-                    alt={t("familyLogo")}
-                    src={"/api/v1/media/" + f.logoMediaId}
-                  />
+        {pathname === "/" ? (
+          <div className="home-hub">
+            <section className="hero home-welcome">
+              <div className="home-welcome-text">
+                <div className="home-family-row">
+                  {f.logoMediaId && (
+                    <img
+                      className="avatar"
+                      alt={t("familyLogo")}
+                      src={"/api/v1/media/" + f.logoMediaId}
+                    />
+                  )}
+                  <div>
+                    <span className="role-badge">
+                      {t(admin ? "administrator" : "viewer")}
+                    </span>
+                    <h1>
+                      {(zh ? f.nameZh : f.nameEn) || f.nameZh || f.nameEn}
+                    </h1>
+                  </div>
+                </div>
+                {((zh ? f.descriptionZh : f.descriptionEn) ||
+                  f.descriptionZh ||
+                  f.descriptionEn) && (
+                  <p>
+                    {(zh ? f.descriptionZh : f.descriptionEn) ||
+                      f.descriptionZh ||
+                      f.descriptionEn}
+                  </p>
                 )}
-                <small>{t(admin ? "administrator" : "viewer")}</small>
-                <h1>
-                  {pathname === "/"
-                    ? (zh ? f.nameZh : f.nameEn) || f.nameZh || f.nameEn
-                    : t("people")}
-                </h1>
-                <p>
-                  {(zh ? f.descriptionZh : f.descriptionEn) ||
-                    f.descriptionZh ||
-                    f.descriptionEn}
-                </p>
-                {admin && list && add}
+                <div className="actions">{admin && list && add}</div>
               </div>
               <Grove />
+            </section>
+
+            <div className="bento-grid">
+              <article className="panel bento-card">
+                <div className="bento-card-head">
+                  <Network className="bento-icon" aria-hidden="true" />
+                  <h2>{t("keepExploring")}</h2>
+                </div>
+                <p>
+                  {focusPerson ? t("centre") + " · " + t("tree") : t("empty")}
+                </p>
+                <div className="actions">
+                  <Link className="primary" to="/tree">
+                    {t("openTree")}
+                    <ArrowRight aria-hidden="true" />
+                  </Link>
+                </div>
+              </article>
+
+              <article className="panel bento-card bento-kin">
+                <div className="bento-card-head">
+                  <HeartHandshake className="bento-icon" aria-hidden="true" />
+                  <h2>{t("howToAddress")}</h2>
+                </div>
+                <p>{t("howToAddressHint")}</p>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() =>
+                      explorer.options.select(focusPerson?.id ?? "", "")
+                    }
+                  >
+                    {t("startQuery")}
+                    <ArrowRight aria-hidden="true" />
+                  </button>
+                </div>
+              </article>
             </div>
-            {pathname === "/" &&
-              (people.data ? (
-                <Timeline context={context} />
-              ) : (
-                <p role="status">{t("loading")}</p>
-              ))}
-            {pathname === "/people" && list ? (
-              <Explore {...explorer} />
-            ) : !list ? (
-              <p role="status">{t("loading")}</p>
-            ) : list.length ? (
-              <ul>
-                {list.slice(0, 12).map((p) => (
-                  <li className="row" key={p.id}>
-                    <Portrait p={p} s={s} label={label(p)} />
-                    <Link to={"/people/" + p.id}>{label(p)}</Link>
-                    {p.gender && <span>{t(p.gender)}</span>}
-                    {p.id === f.defaultFocusId && <small>◎</small>}
-                  </li>
-                ))}
-                {list.length > 12 && (
-                  <li>
+
+            <div className="home-columns">
+              <section className="panel">
+                {people.data ? (
+                  <Timeline context={context} />
+                ) : (
+                  <p role="status">{t("loading")}</p>
+                )}
+              </section>
+
+              <section className="panel">
+                <div className="section-head">
+                  <h2>{t("familyMembers")}</h2>
+                  {list && list.length > 0 && (
                     <Link to="/people">
                       {t("all")} · {list.length}
                     </Link>
-                  </li>
+                  )}
+                </div>
+                {!list ? (
+                  <p role="status">{t("loading")}</p>
+                ) : list.length ? (
+                  <ul className="member-wall">
+                    {list.slice(0, 12).map((p) => (
+                      <li key={p.id} className="member-tile">
+                        <Portrait p={p} s={s} label={label(p)} />
+                        <div className="member-tile-info">
+                          <Link to={"/people/" + p.id}>{label(p)}</Link>
+                          <div className="member-tile-meta">
+                            {p.gender && <span>{t(p.gender)}</span>}
+                            {p.id === f.defaultFocusId && <small>◎</small>}
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>{t("empty")}</p>
                 )}
-              </ul>
+              </section>
+            </div>
+          </div>
+        ) : pathname === "/people" ? (
+          <>
+            <div className="page-header">
+              <h1>{t("people")}</h1>
+              {admin && list && add}
+            </div>
+            {list ? (
+              <Explore {...explorer} />
             ) : (
-              <p>{t("empty")}</p>
+              <p role="status">{t("loading")}</p>
             )}
           </>
         ) : [
@@ -331,34 +487,77 @@ function Family({ s }: { s: Session }) {
             <Records key={pathname} s={s} />
           </Suspense>
         ) : admin && pathname === "/admin" ? (
-          <>
+          <section className="admin-hub">
             <h1>{t("admin")}</h1>
-            <div className="actions">
-              {add}
-              <Link className="secondary" to="/admin/settings">
-                {t("familySettings")}
-              </Link>
-              <Link className="secondary" to="/admin/data">
-                {t("transfer")}
-              </Link>
-              {(
-                [
-                  ["relationships", "manageLinks"],
-                  ["kinship", "override"],
-                  ["stories", "story"],
-                  ["events", "event"],
-                  ["media", "media"],
-                  ["audit", "audit"],
-                  ["trash", "trash"],
-                  ["maintenance", "capacity"],
-                ] as const
-              ).map(([route, key]) => (
-                <Link className="secondary" key={route} to={"/admin/" + route}>
-                  {t(key)}
-                </Link>
-              ))}
+            <div className="admin-grid">
+              <article className="panel admin-card">
+                <div className="bento-card-head">
+                  <UsersRound className="bento-icon" aria-hidden="true" />
+                  <h2>{t("adminPeopleGroup")}</h2>
+                </div>
+                <div className="actions">
+                  {add}
+                  <Link className="secondary" to="/admin/relationships">
+                    {t("manageLinks")}
+                  </Link>
+                </div>
+              </article>
+
+              <article className="panel admin-card">
+                <div className="bento-card-head">
+                  <BookOpen className="bento-icon" aria-hidden="true" />
+                  <h2>{t("adminContentGroup")}</h2>
+                </div>
+                <div className="actions">
+                  <Link className="secondary" to="/admin/kinship">
+                    {t("override")}
+                  </Link>
+                  <Link className="secondary" to="/admin/stories">
+                    {t("story")}
+                  </Link>
+                  <Link className="secondary" to="/admin/events">
+                    {t("event")}
+                  </Link>
+                  <Link className="secondary" to="/admin/media">
+                    {t("media")}
+                  </Link>
+                </div>
+              </article>
+
+              <article className="panel admin-card">
+                <div className="bento-card-head">
+                  <Database className="bento-icon" aria-hidden="true" />
+                  <h2>{t("adminDataGroup")}</h2>
+                </div>
+                <div className="actions">
+                  <Link className="secondary" to="/admin/data">
+                    {t("transfer")}
+                  </Link>
+                  <Link className="secondary" to="/admin/maintenance">
+                    {t("capacity")}
+                  </Link>
+                </div>
+              </article>
+
+              <article className="panel admin-card">
+                <div className="bento-card-head">
+                  <History className="bento-icon" aria-hidden="true" />
+                  <h2>{t("adminSystemGroup")}</h2>
+                </div>
+                <div className="actions">
+                  <Link className="secondary" to="/admin/settings">
+                    {t("familySettings")}
+                  </Link>
+                  <Link className="secondary" to="/admin/audit">
+                    {t("audit")}
+                  </Link>
+                  <Link className="secondary" to="/admin/trash">
+                    {t("trash")}
+                  </Link>
+                </div>
+              </article>
             </div>
-          </>
+          </section>
         ) : admin &&
           list &&
           ["/admin/settings", "/admin/people/new"].includes(pathname) ? (
@@ -382,7 +581,7 @@ function Family({ s }: { s: Session }) {
         ) : list ? (
           <Explore {...explorer} />
         ) : (
-          <p>{t("loading")}</p>
+          <p role="status">{t("loading")}</p>
         )}
       </div>
     </div>

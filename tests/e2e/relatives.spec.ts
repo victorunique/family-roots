@@ -24,7 +24,12 @@ async function emptyTree(
   await link("Add the first person").click();
   await name("Robin");
   await button("Save").click();
-  await expect(page.locator(".relative-actions")).toContainText("Robin Oak");
+  await expect(
+    page
+      .locator(".react-flow__node, .relative-actions")
+      .filter({ hasText: "Robin Oak" })
+      .first(),
+  ).toBeVisible();
   return { button, link, name, env, viewer: () => signIn(keys.viewer) };
 }
 
@@ -37,7 +42,8 @@ test("build a branch from the tree and connect an independent person from the ad
     const { button, link, name, env, viewer } = await emptyTree(page, runtime);
     const nodes = page.locator(".react-flow__node");
     const dialog = page.getByRole("dialog");
-    await button("Add child").click();
+    await nodes.filter({ hasText: "Robin Oak" }).click();
+    await page.getByRole("button", { name: "Add child (Robin Oak)" }).click();
     await name("June");
     await expect(dialog).toContainText("June Oak is a child of Robin Oak");
     if (browserName === "chromium")
@@ -57,18 +63,19 @@ test("build a branch from the tree and connect an independent person from the ad
       "true",
     );
     await expect(june).toBeVisible();
-    await june.focus();
-    await expect(june).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".relative-actions")).toContainText("June Oak");
-    await button("Fold branch").click();
-    await button("Add child").click();
+    await june.click();
+    await expect(page.locator(".tree-inspector")).toContainText("June Oak");
+    await page
+      .locator(".tree-inspector")
+      .getByRole("button", { name: "Fold branch", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Add child (June Oak)" }).click();
     await name("Lea");
     await button("Save").click();
     await expect(nodes.filter({ hasText: "Lea Oak" })).toBeVisible();
-    await expect(page.locator(".relative-actions")).toContainText("June Oak");
+    await expect(page.locator(".tree-inspector")).toContainText("June Oak");
     await nodes.filter({ hasText: "Robin Oak" }).click();
-    await button("Add parent").click();
+    await page.getByRole("button", { name: "Add parent (Robin Oak)" }).click();
     await name("Eli");
     await dialog
       .getByRole("combobox", { name: "Type", exact: true })
@@ -88,12 +95,9 @@ test("build a branch from the tree and connect an independent person from the ad
     await link("Relationships").click();
     const choose = async (label: RegExp, person: string) => {
       const field = page.getByRole("combobox", { name: label });
-      await field.selectOption({
-        label: await field
-          .locator("option")
-          .filter({ hasText: person })
-          .innerText(),
-      });
+      await field.click();
+      await field.fill(person);
+      await page.getByRole("option", { name: person }).first().click();
     };
     await choose(/Person speaking/, "Robin Oak");
     await choose(/Person being addressed/, "Alex Oak");
@@ -120,7 +124,10 @@ test("build a branch from the tree and connect an independent person from the ad
     expect(
       await env.DB.prepare("SELECT count(*) FROM relations").first("count(*)"),
     ).toBe(5);
-    await button("Add spouse or partner").click();
+    await nodes.filter({ hasText: "Robin Oak" }).click();
+    await page
+      .getByRole("button", { name: "Add spouse or partner (Robin Oak)" })
+      .click();
     await name("Alex");
     await dialog.getByRole("button", { name: /Use Alex Oak/ }).click();
     await button("Save").click();

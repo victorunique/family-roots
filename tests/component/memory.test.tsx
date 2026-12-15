@@ -54,6 +54,12 @@ const click = async (text: string) =>
 const fill = (name: string, value: string) =>
   fireEvent.change(screen.getByLabelText(name), { target: { value } });
 test("write and read a story, reject active content, filter by title, event and album", async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   const rows: Memory[] = [media];
   vi.stubGlobal("confirm", () => true);
   vi.stubGlobal(
@@ -87,11 +93,17 @@ test("write and read a story, reject active content, filter by title, event and 
   await click("Edit");
   await click("Cancel");
   await click("Move to recycle bin");
+  const confirmBtns = screen.getAllByRole("button", {
+    name: "Move to recycle bin",
+  });
+  fireEvent.click(confirmBtns[confirmBtns.length - 1]!);
   await waitFor(() => expect(rows).toHaveLength(1));
   await click("Events");
   await click("Create");
   fill("Event type", "birth");
-  fill("People", p.id);
+  const peopleCombo = screen.getByRole("combobox", { name: "People" });
+  fireEvent.focus(peopleCombo);
+  fireEvent.mouseDown(screen.getByRole("option", { name: /Oak/ }));
   await click("Save");
   await waitFor(() => expect(rows).toHaveLength(2));
   await click("Photos & documents");

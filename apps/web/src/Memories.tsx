@@ -12,6 +12,8 @@ import { ErrorBox } from "./Forms";
 import { useWrite } from "./useWrite";
 import { type Context, useMemories, dateLabel, order } from "./Timeline";
 import { api, queries, Failure } from "./api";
+import { MultiPersonPicker } from "./components/PersonCombobox";
+import { AlertDialog } from "./components/AlertDialog";
 const url = (m: Memory) => "/api/v1/media/" + m.id;
 function Asset({ m }: { m: Memory }) {
   const caption = m.titleZh || m.titleEn || "PDF";
@@ -289,34 +291,40 @@ function Edit({
         <legend>{t("date")}</legend>
         <DateEditor value={draft.date} set={(v) => update("date", v)} />
       </fieldset>
-      {(["people", "attachments"] as const).map((k) =>
-        k === "attachments" && draft.kind !== "story" ? null : (
-          <label key={k}>
-            {t(k === "people" ? k : "attachment")}
-            <select
-              multiple
-              value={draft[k]}
-              onChange={(e) =>
-                update(
-                  k,
-                  Array.from(e.target.selectedOptions, (x) => x.value),
-                )
-              }
-            >
-              {k === "people"
-                ? c.people.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {c.label(p)}
-                    </option>
-                  ))
-                : media.map((x) => (
-                    <option value={x.id} key={x.id}>
-                      {x.titleZh || x.titleEn || x.id}
-                    </option>
-                  ))}
-            </select>
-          </label>
-        ),
+      <MultiPersonPicker
+        title={t("people")}
+        people={c.people}
+        value={draft.people}
+        label={c.label}
+        onChange={(next) => update("people", next)}
+      />
+      {draft.kind === "story" && media.length > 0 && (
+        <div className="multi-picker">
+          <label>{t("attachment")}</label>
+          <div className="chip-list">
+            {media.map((x) => {
+              const active = draft.attachments.includes(x.id);
+              return (
+                <button
+                  key={x.id}
+                  type="button"
+                  className={active ? "chip chip-selected" : "chip"}
+                  aria-pressed={active}
+                  onClick={() =>
+                    update(
+                      "attachments",
+                      active
+                        ? draft.attachments.filter((v) => v !== x.id)
+                        : [...draft.attachments, x.id],
+                    )
+                  }
+                >
+                  {x.titleZh || x.titleEn || x.id.slice(-5)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
       {draft.kind === "media" && (
         <>
@@ -379,7 +387,8 @@ export default function Memories({ c }: { c: Context }) {
       : pathname.endsWith("/media") || params.get("view") === "media"
         ? "media"
         : "story",
-    [id, edit] = useState<string>();
+    [id, edit] = useState<string>(),
+    [removing, setRemoving] = useState<Memory>();
   const { data, error } = useMemories(c.s),
     admin = c.s.role === "admin",
     { write, error: err } = useWrite(c.s);
@@ -481,38 +490,56 @@ export default function Memories({ c }: { c: Context }) {
           </div>
           {admin && kind === "media" && <Upload c={c} done={edit} />}
           {!items.length && <p>{t(data ? "emptyList" : "loading")}</p>}
-          {items.map((m) => (
-            <article key={m.id} className="panel">
-              <Reading m={m} media={media} />
-              {m.kind === "story" && (
-                <Link to={storyId ? "/stories" : "/stories/" + m.id}>
-                  {t(storyId ? "back" : "readStory")}
-                </Link>
-              )}
-              <p>
-                {c.people
-                  .filter((p) => m.people.includes(p.id))
-                  .map(c.label)
-                  .join(" · ")}
-              </p>
-              {admin && (
-                <div className="actions">
-                  <small>
-                    {t(m.visibility === "family" ? "shared" : "onlyAdmin")}
-                  </small>
-                  <button onClick={() => edit(m.id)}>{t("edit")}</button>
-                  <button
-                    onClick={() =>
-                      confirm(t("remove")) &&
-                      write("memories/" + m.id, {}, "DELETE", m.version)
-                    }
-                  >
-                    {t("remove")}
-                  </button>
-                </div>
-              )}
-            </article>
-          ))}
+          <div className={kind === "media" ? "media-grid" : "memories-list"}>
+            {items.map((m) => (
+              <article key={m.id} className="panel memory-card">
+                <Reading m={m} media={media} />
+                {m.kind === "story" && (
+                  <Link to={storyId ? "/stories" : "/stories/" + m.id}>
+                    {t(storyId ? "back" : "readStory")}
+                  </Link>
+                )}
+                {m.people.length > 0 && (
+                  <p className="memory-people">
+                    {c.people
+                      .filter((p) => m.people.includes(p.id))
+                      .map(c.label)
+                      .join(" · ")}
+                  </p>
+                )}
+                {admin && (
+                  <div className="actions">
+                    <span className="visibility-pill">
+                      {t(m.visibility === "family" ? "shared" : "onlyAdmin")}
+                    </span>
+                    <button onClick={() => edit(m.id)}>{t("edit")}</button>
+                    <button onClick={() => setRemoving(m)}>
+                      {t("remove")}
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+          <AlertDialog
+            open={!!removing}
+            title={t("remove")}
+            message={t("remove")}
+            confirmLabel={t("remove")}
+            cancelLabel={t("cancel")}
+            danger
+            onCancel={() => setRemoving(undefined)}
+            onConfirm={async () => {
+              if (!removing) return;
+              await write(
+                "memories/" + removing.id,
+                {},
+                "DELETE",
+                removing.version,
+              );
+              setRemoving(undefined);
+            }}
+          />
         </>
       )}
     </>

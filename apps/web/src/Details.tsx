@@ -13,6 +13,7 @@ import {
   type Field,
 } from "../../../packages/domain/graph";
 import { Fragment } from "react";
+import { Lock } from "lucide-react";
 export function DateEditor({
   value: d,
   set,
@@ -96,8 +97,29 @@ export function Details({
       {fields
         .filter((k) => k !== "gender" && k !== "surname")
         .map((k) => (
-          <fieldset key={k}>
-            <legend>{t(k)}</legend>
+          <div key={k} className="detail-field">
+            <div className="detail-field-head">
+              <span className="detail-label">{t(k)}</span>
+              <label className="check privacy-check">
+                <input
+                  type="checkbox"
+                  checked={
+                    (p.visibility[k] ?? defaultVisibility(k)) === "admin"
+                  }
+                  onChange={(e) =>
+                    set({
+                      ...p,
+                      visibility: {
+                        ...p.visibility,
+                        [k]: e.target.checked ? "admin" : "family",
+                      },
+                    })
+                  }
+                />
+                <Lock aria-hidden="true" />
+                {t("privateField")}
+              </label>
+            </div>
             {k === "lifeStatus" ? (
               <select
                 aria-label={t(k)}
@@ -140,23 +162,7 @@ export function Details({
                 onChange={(e) => update(k, e.target.value)}
               />
             )}
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={(p.visibility[k] ?? defaultVisibility(k)) === "admin"}
-                onChange={(e) =>
-                  set({
-                    ...p,
-                    visibility: {
-                      ...p.visibility,
-                      [k]: e.target.checked ? "admin" : "family",
-                    },
-                  })
-                }
-              />
-              {t("privateField")}
-            </label>
-          </fieldset>
+          </div>
         ))}
     </details>
   );
@@ -193,7 +199,10 @@ export function Profile({ p, zone }: { p: Person; zone: string }) {
             <dd>
               {text}{" "}
               {p.visibility?.[k] === "admin" && (
-                <small>{t("privateField")}</small>
+                <span className="visibility-pill">
+                  <Lock aria-hidden="true" />
+                  {t("privateField")}
+                </span>
               )}
             </dd>
           </Fragment>
