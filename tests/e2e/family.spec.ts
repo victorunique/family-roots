@@ -58,6 +58,7 @@ test("sign in, create, persist, sign out, switch role", async ({
       .getByRole("combobox", { name: "Gender", exact: true })
       .selectOption("male");
     await button("Save").click();
+    await expect(page.getByRole("heading", { name: "Alex Oak" })).toBeVisible();
     await page.getByRole("link", { name: "People", exact: true }).click();
     await page.getByLabel("Search by name or nickname").fill("Oak Alex");
     await page.getByRole("link", { name: "Alex Oak", exact: true }).click();
@@ -71,19 +72,19 @@ test("sign in, create, persist, sign out, switch role", async ({
       page.getByRole("heading", { name: "Alex Lee Oak" }),
     ).toBeVisible();
     await button("Add a relative").click();
+    await button("Link existing person").click();
+    await page.getByLabel("Relationship to Alex Lee Oak").selectOption("child");
     await page
       .getByRole("combobox", { name: "Person", exact: true })
-      .selectOption({
-        index: await page
-          .locator("option")
-          .filter({ hasText: "Robin" })
-          .evaluate((el) => (el as HTMLOptionElement).index),
-      });
+      .selectOption({ index: 1 });
+    await expect(
+      page.getByText(/Robin Oak is a child of Alex Lee Oak/),
+    ).toBeVisible();
     await button("Save").click();
     await page
       .locator(".row")
       .filter({ hasText: "Robin" })
-      .getByRole("button", { name: "Relationships" })
+      .getByRole("button", { name: "View relationship" })
       .click();
     await expect(
       page.getByText("Daughter", { exact: true }).first(),

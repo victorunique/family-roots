@@ -203,6 +203,14 @@ const tree: Graph = {
   overrides: [],
 };
 function withFamily() {
+  // jsdom does not implement native dialog methods.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  HTMLDialogElement.prototype.scrollTo = vi.fn();
   vi.stubGlobal(
     "Worker",
     class {
@@ -229,7 +237,7 @@ function withFamily() {
           timezone: "UTC",
         });
       if (path.endsWith("/impact")) return response({ relations: 1 });
-      if (opts.method !== "GET") return response({ version: 2 });
+      if (opts.method !== "GET") return response({ id: "created", version: 2 });
       return response(
         path.includes("people")
           ? tree.people
@@ -254,7 +262,9 @@ test("search, profile, select and exchange speakers, alias, filters", async () =
   fill("Birth year to", "2008");
   await click("June Oak");
   await screen.findByText("Chinese zodiac");
-  fireEvent.click(screen.getAllByRole("button", { name: "Relationships" })[1]!);
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "View relationship" })[1]!,
+  );
   await screen.findByText("爸爸");
   await click("Swap A and B");
   await screen.findAllByText("女儿");
@@ -266,7 +276,7 @@ test("search, profile, select and exchange speakers, alias, filters", async () =
   await click("Home");
   await click("June Oak");
   await click("Add a relative");
-  await click("Create and link a new person");
+  fill("Relationship to June Oak", "parent");
   fill("Given name(s)", "An");
   const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
   expect(save.disabled).toBe(true);
@@ -293,11 +303,128 @@ test("administrator edits existing relationship and reviews deletion", async () 
   await screen.findByText(/1 relationships/);
   await click("Cancel");
   await click("Add a relative");
-  const type = screen.getAllByRole("combobox")[1]!;
-  fireEvent.change(type, { target: { value: "asSibling" } });
+  await click("Link existing person");
+  fill("Relationship to June Oak", "sibling");
   fireEvent.change(screen.getByRole("combobox", { name: "Person" }), {
     target: { value: "two" },
   });
   await click("Save");
   await waitFor(() => expect(screen.queryByText("Cancel")).toBeNull());
+});
+
+test("tree actions support new, duplicate and existing people without a second person request", async () => {
+  vi.stubGlobal("innerWidth", 390);
+  withFamily();
+  await click("Family tree");
+  fill("Focus person", "one");
+  await click("Add spouse or partner");
+  fill("Given name(s)", "Robin");
+  fill("Surname", "Oak");
+  fireEvent.click(await screen.findByRole("button", { name: /Use Robin Oak/ }));
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", { name: "Person" }).value,
+  ).toBe("two");
+  fill("Status", "divorced");
+  fill("Visibility", "admin");
+  await click("Save");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await click("Add parent");
+  fill("Given name(s)", "Sam");
+  fill("Surname", "Elm");
+  fill("Type", "adoptive");
+  await click("Save and add another");
+  await screen.findByText("Saved");
+  expect(screen.getByLabelText<HTMLInputElement>("Given name(s)").value).toBe(
+    "",
+  );
+  await click("Cancel");
+  await click("Add sibling");
+  await click("Link existing person");
+  const modal = screen.getByRole("dialog");
+  fireEvent.change(modal.querySelector('input[type="search"]')!, {
+    target: { value: "Oak Robin" },
+  });
+  fill("Person", "two");
+  fill("Relative age of June Oak", "b_older");
+  await click("Save");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const posts = vi
+    .mocked(fetch)
+    .mock.calls.filter(([, opt]) => opt?.method === "POST");
+  expect(posts.map(([path]) => path)).toEqual(
+    Array(3).fill("/api/v1/relationships"),
+  );
+  const bodies = posts.map(([, opt]) => JSON.parse(String(opt?.body)));
+  expect(bodies[0]).toMatchObject({
+    type: "partner",
+    kind: "marriage",
+    aId: "one",
+    bId: "two",
+    status: "divorced",
+    visibility: "admin",
+  });
+  expect(bodies[0]).not.toHaveProperty("newPerson");
+  expect(bodies[1]).toMatchObject({
+    type: "parent",
+    kind: "adoptive",
+    childId: "one",
+    parentId: "new",
+    newPerson: { givenNames: "Sam", surname: "Elm" },
+  });
+  expect(bodies[2]).toMatchObject({
+    type: "sibling",
+    kind: "unknown",
+    aId: "one",
+    bId: "two",
+    relativeOrder: "b_older",
+  });
+  expect(bodies[2]).not.toHaveProperty("status");
+});
+
+test("People can include an optional link when creating a person", async () => {
+  vi.stubGlobal("innerWidth", 390);
+  withFamily();
+  await click("People");
+  await click("Add a person");
+  fill("Given name(s)", "Sam");
+  fill("Surname", "Elm");
+  await click("Link this person to an existing family member");
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled,
+  ).toBe(true);
+  fill("Person", "two");
+  fill("Relationship to Robin Oak", "child");
+  await screen.findByText(/Sam Elm is a child of Robin Oak/);
+  await click("Save");
+  await screen.findByText("Add sibling");
+  const writes = vi
+    .mocked(fetch)
+    .mock.calls.filter(([, opt]) => opt?.method === "POST");
+  expect(writes).toHaveLength(1);
+  expect(writes[0]![0]).toBe("/api/v1/relationships");
+  expect(JSON.parse(String(writes[0]![1]?.body))).toMatchObject({
+    type: "parent",
+    parentId: "two",
+    childId: "new",
+    newPerson: { givenNames: "Sam", surname: "Elm" },
+  });
+});
+
+test("a slow save does not navigate away from a directory the admin just opened", async () => {
+  withFamily();
+  await click("Add a person");
+  fill("Given name(s)", "Sam");
+  fill("Surname", "Elm");
+  let finish!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await click("Save");
+  await click("People");
+  await screen.findByText("Search by name or nickname");
+  await act(async () => finish(response({ id: "created", version: 1 })));
+  expect(window.location.pathname).toBe("/people");
 });

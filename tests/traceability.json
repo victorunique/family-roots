@@ -391,6 +391,7 @@
     "tests": [
       "tests/component/ui.test.tsx",
       "tests/e2e/family.spec.ts",
+      "tests/e2e/relatives.spec.ts",
       "tests/integration/graph.test.ts",
       "tests/unit/date.test.ts",
       "tests/unit/input.test.ts",
@@ -573,6 +574,8 @@
     "phase": 2,
     "screensAndCases": "S03, S13 / UX-05,08,09,12",
     "tests": [
+      "tests/component/ui.test.tsx",
+      "tests/e2e/relatives.spec.ts",
       "tests/integration/graph.test.ts",
       "tests/integration/memory.test.ts",
       "tests/integration/write.test.ts"
@@ -719,6 +722,7 @@
     "tests": [
       "tests/component/tree.test.tsx",
       "tests/e2e/family.spec.ts",
+      "tests/e2e/relatives.spec.ts",
       "tests/performance/graph.test.ts"
     ],
     "status": "partial",
@@ -731,6 +735,7 @@
     "tests": [
       "tests/component/tree.test.tsx",
       "tests/e2e/family.spec.ts",
+      "tests/e2e/relatives.spec.ts",
       "tests/performance/graph.test.ts"
     ],
     "status": "partial",

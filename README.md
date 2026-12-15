@@ -8,6 +8,12 @@ Bilingual, self-hosted family tree for one household. Version 1.0.0 is under rev
 
 Follow the [Cloudflare dashboard guide](docs/cloudflare-setup.md) to configure one production instance (`FR_ENV=production`) and connect GitHub. Set `pnpm build:cloudflare` and `pnpm deploy:cloudflare` as the platform commands. Cloudflare builds, applies reviewed migrations and deploys every push to `main`. Setup needs no local development tools. Then follow the [acceptance checklist](docs/ga-checklist.md).
 
+## Adding relatives
+
+As Admin, select a person in Family tree and choose a parent, spouse or partner, child, or sibling to add. Create a person or choose **Link existing person** and search by name or nickname. Check the relationship direction before saving. Each save links just two people. Use **Save and add another** for several relatives of the same person.
+
+In People, you can add a person with or without a family link. To connect two existing people, select them in Relationships and choose **Link these two people in Family tree**. User access remains read-only.
+
 ## Person profiles and upgrades
 
 Enter both Given name(s) and Surname in any language, or select Name unknown to leave both blank. English shows given names first. Chinese shows the surname first and joins all-Han names without a space. Search accepts either order and nicknames. Surnames are shared by default and can be hidden individually. The single Biography in Additional details starts private. Kinship terms retain pinyin.

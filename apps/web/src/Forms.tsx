@@ -19,6 +19,13 @@ import {
 } from "../../../packages/domain";
 import { displayName, sameName } from "../../../packages/domain/graph";
 import { api, Failure } from "./api";
+import {
+  LinkPreview,
+  linkBody,
+  linkDraft,
+  PersonSearch,
+  RelativeFields,
+} from "./RelativeFields";
 import { Grove } from "./Grove";
 export function ErrorBox({ error }: { error: unknown }) {
   const { t, i18n } = useTranslation();
@@ -145,20 +152,22 @@ export function PersonFields({
   const { t } = useTranslation();
   return (
     <>
-      {(["givenNames", "surname"] as const).map((key) => (
-        <label key={key}>
-          {t(key)}
-          <input
-            required={
-              !p.unknown && (!optional || !!(p.givenNames || p.surname))
-            }
-            disabled={p.unknown}
-            maxLength={200}
-            value={p[key]}
-            onChange={(e) => set({ ...p, [key]: e.target.value })}
-          />
-        </label>
-      ))}
+      <div className="person-names">
+        {(["givenNames", "surname"] as const).map((key) => (
+          <label key={key}>
+            {t(key)}
+            <input
+              required={
+                !p.unknown && (!optional || !!(p.givenNames || p.surname))
+              }
+              disabled={p.unknown}
+              maxLength={200}
+              value={p[key]}
+              onChange={(e) => set({ ...p, [key]: e.target.value })}
+            />
+          </label>
+        ))}
+      </div>
       <label className="check">
         <input
           type="checkbox"
@@ -236,13 +245,19 @@ export function Editor({
 }: {
   session: Session;
   settings: Settings;
-  done: () => void;
+  done: (id: string, anchor?: string) => void | Promise<void>;
   adding?: boolean;
   person?: Person;
   existing?: Person[];
 }) {
   const { t, i18n } = useTranslation();
   const setup = !settings.initialized;
+  const [attach, setAttach] = useState(false);
+  const [anchorId, choose] = useState("");
+  const [draft, setDraft] = useState(() => linkDraft());
+  const anchor = existing.find((x) => x.id === anchorId);
+  const name = (x: Person | PersonInput) =>
+    displayName(x, i18n.language) || t("relative");
   const options = useMemories(session, !adding && !setup);
   const [step, go] = useState(adding ? 3 : 1);
   const [p, set] = useState<PersonInput>(() => {
@@ -293,28 +308,40 @@ export function Editor({
       !window.confirm(t("duplicate"))
     )
       return;
-    const body = adding
-      ? {
-          ...p,
-          ...(person
-            ? { birthDate: p.birthDate ?? null, deathDate: p.deathDate ?? null }
-            : {}),
-        }
-      : { ...s, ...(create ? { firstPerson: p, focusFirst: focus } : {}) };
+    if (attach && (!anchor || !draft.role)) return;
+    const body = attach
+      ? linkBody(anchorId, p, draft)
+      : adding
+        ? {
+            ...p,
+            ...(person
+              ? {
+                  birthDate: p.birthDate ?? null,
+                  deathDate: p.deathDate ?? null,
+                }
+              : {}),
+          }
+        : { ...s, ...(create ? { firstPerson: p, focusFirst: focus } : {}) };
     const hash = JSON.stringify(body);
     if (attempt.current.hash !== hash)
       attempt.current = { hash, key: crypto.randomUUID() };
     saving(true);
     try {
-      await api(
-        person ? "people/" + person.id : adding ? "people" : "settings",
+      const receipt = await api<{ id: string }>(
+        attach
+          ? "relationships"
+          : person
+            ? "people/" + person.id
+            : adding
+              ? "people"
+              : "settings",
         session,
         body,
         adding && !person ? "POST" : "PATCH",
         adding ? person?.version : settings.version,
         attempt.current.key,
       );
-      done();
+      await done(receipt.id, attach ? anchorId : undefined);
     } catch (err) {
       setError(err);
     } finally {
@@ -427,6 +454,40 @@ export function Editor({
             )}
             <PersonFields optional={setup} value={p} set={set} />
             {adding && <Details value={p} set={set} />}
+            {adding && !person && (existing.length > 0 || attach) && (
+              <fieldset>
+                <legend>{t("linkOptional")}</legend>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={attach}
+                    onChange={(e) => setAttach(e.target.checked)}
+                  />
+                  {t("attachPerson")}
+                </label>
+                {attach && (
+                  <>
+                    <PersonSearch
+                      people={existing}
+                      value={anchorId}
+                      choose={choose}
+                    />
+                    <RelativeFields
+                      value={draft}
+                      set={setDraft}
+                      anchor={anchor ? name(anchor) : ""}
+                    />
+                    <LinkPreview
+                      draft={draft}
+                      anchor={anchor ? name(anchor) : ""}
+                      other={
+                        p.unknown || p.givenNames || p.surname ? name(p) : ""
+                      }
+                    />
+                  </>
+                )}
+              </fieldset>
+            )}
             {setup && Boolean(p.givenNames || p.surname || p.unknown) && (
               <label className="check">
                 <input
@@ -454,7 +515,12 @@ export function Editor({
               {t("back")}
             </button>
           )}
-          <button key={step} type="submit" className="primary" disabled={busy}>
+          <button
+            key={step}
+            type="submit"
+            className="primary"
+            disabled={busy || (attach && (!anchor || !draft.role))}
+          >
             {t(
               busy ? "saving" : setup ? (step < 3 ? "next" : "finish") : "save",
             )}

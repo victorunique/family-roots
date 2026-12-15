@@ -360,14 +360,24 @@ function Family({ s }: { s: Session }) {
             </div>
           </>
         ) : admin &&
+          list &&
           ["/admin/settings", "/admin/people/new"].includes(pathname) ? (
           <Editor
             key={pathname}
             session={s}
             settings={f}
             adding={pathname.endsWith("/new")}
-            existing={list ?? []}
-            done={done}
+            existing={list}
+            done={async (id, anchor) => {
+              if (pathname === "/admin/settings") return done();
+              await queries.invalidateQueries();
+              // A slow graph refresh must not override a more recent navigation.
+              if (window.location.pathname !== pathname) return;
+              if (anchor) explorer.options.openTree({ anchor, relationId: id });
+              else if (!list.length) explorer.options.openTree({ anchor: id });
+              else navigate("/people/" + id);
+              mark(true);
+            }}
           />
         ) : list ? (
           <Explore {...explorer} />

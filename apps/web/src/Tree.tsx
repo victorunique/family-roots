@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import {
   ReactFlow,
   Background,
@@ -26,6 +26,8 @@ export default function Tree({
   label,
   select,
   mode,
+  actions,
+  lastRelation,
 }: {
   f: { timezone: string };
   graph: Graph;
@@ -35,6 +37,8 @@ export default function Tree({
   label: (p: Person) => string;
   select: (a: string, b: string) => void;
   mode: string;
+  actions?: (person: Person) => ReactNode;
+  lastRelation?: string | undefined;
 }) {
   const { t } = useTranslation();
   const [flow, ready] = useState<ReactFlowInstance>();
@@ -54,7 +58,30 @@ export default function Tree({
     () => neighbourhood(graph, focus, depth, centred, folded),
     [graph, focus, depth, centred, folded],
   );
-  const visible = useMemo(() => new Set(ids.slice(0, 150)), [ids]);
+  const revealed = useRef<string | undefined>(undefined);
+  const recent = graph.relations.find((r) => r.id === lastRelation);
+  useEffect(() => {
+    if (!recent || recent.id === revealed.current) return;
+    revealed.current = recent.id;
+    const pair = ends(recent);
+    fold((current) => {
+      if (!pair.some((id) => current.has(id))) return current;
+      const next = new Set(current);
+      for (const id of pair) next.delete(id);
+      return next;
+    });
+    // The chosen node can be exactly on the outermost displayed generation.
+    setDepth((current) => {
+      const shown = neighbourhood(graph, focus, current, centred, new Set());
+      return pair.every((id) => shown.includes(id)) ? current : current + 1;
+    });
+  }, [recent, graph, focus, centred]);
+  const visible = useMemo(() => {
+    const priority = recent
+      ? ends(recent).filter((id) => ids.includes(id))
+      : [];
+    return new Set([...new Set([focus, ...priority, ...ids])].slice(0, 150));
+  }, [ids, recent, focus]);
   const [labels, annotate] = useState<Record<string, string>>({});
   useEffect(() => {
     annotate({});
@@ -101,8 +128,10 @@ export default function Tree({
     [graph, t, visible],
   );
   useEffect(() => {
+    if (!visible.has(selected)) choose(focus);
+  }, [visible, selected, focus]);
+  useEffect(() => {
     place(undefined);
-    choose(focus);
     const worker = new Worker(new URL("./layout.worker.ts", import.meta.url), {
       type: "module",
     });
@@ -131,7 +160,7 @@ export default function Tree({
     });
     return () => worker.terminate();
   }, [visible, edges, detailed, focus, graph, centred]);
-  const person = people.get(selected);
+  const person = people.get(selected) ?? people.get(focus);
   const { nodes: cards, links } = occurrences(
     graph,
     positions ?? [],
@@ -186,14 +215,17 @@ export default function Tree({
           fontSize: 16,
           borderRadius: 14,
           border:
-            n.id === focus || n.id === selected
-              ? "3px solid var(--primary)"
-              : "1px solid var(--border)",
+            n.personId === selected && selected !== focus
+              ? "3px solid var(--selected)"
+              : n.id === focus
+                ? "3px solid var(--primary)"
+                : "1px solid var(--border)",
         },
       };
     });
   return (
     <>
+      {person && actions?.(person)}
       <div className="actions tree-controls">
         <button
           aria-label={t("lessDepth")}
@@ -225,6 +257,13 @@ export default function Tree({
             fitView
             nodesDraggable={false}
             nodesConnectable={false}
+            onNodesChange={(changes) => {
+              for (const change of changes) {
+                if (change.type !== "select" || !change.selected) continue;
+                const card = cards.find((c) => c.id === change.id);
+                if (card) choose(card.personId);
+              }
+            }}
             onNodeClick={(_, node) => {
               const id = String(node.data.personId);
               choose(id);
@@ -274,7 +313,9 @@ export default function Tree({
             {t(folded.has(person.id) ? "unfold" : "fold")}
           </button>
           <button onClick={() => centre(person.id)}>{t("focus")}</button>
-          <button onClick={() => select(focus, person.id)}>{t("kin")}</button>
+          <button onClick={() => select(focus, person.id)}>
+            {t("viewRelationship")}
+          </button>
         </div>
       )}
     </>

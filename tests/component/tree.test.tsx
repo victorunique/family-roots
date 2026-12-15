@@ -131,7 +131,7 @@ test("keyboard selection, branch expansion, density, depth and two-person query"
     fireEvent.click(await screen.findByText(text));
   fireEvent.click(await screen.findByTestId("nodeC"));
   await click("Set as focus person");
-  await click("Relationships");
+  await click("View relationship");
   expect(centre).toHaveBeenCalledWith("C");
   expect(select).toHaveBeenCalledWith("B", "C");
   await click("Detailed");

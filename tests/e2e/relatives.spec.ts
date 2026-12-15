@@ -1,0 +1,202 @@
+import { expect, test, type Page } from "@playwright/test";
+import { start } from "../runtime";
+
+async function emptyTree(
+  page: Page,
+  { env, url, keys }: Awaited<ReturnType<typeof start>>,
+) {
+  await env.DB.prepare(
+    "UPDATE family_settings SET initialized=1,person_schema=2,name_en='Oak'",
+  ).run();
+  await page.goto(url + "/tree");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  const name = async (given: string) => {
+    await page.getByLabel("Given name(s)", { exact: true }).fill(given);
+    await page.getByLabel("Surname", { exact: true }).fill("Oak");
+  };
+  const signIn = async (key: string) => {
+    await page.getByLabel("Passcode", { exact: true }).fill(key);
+    await button("Sign in").click();
+  };
+  await signIn(keys.admin);
+  await link("Add the first person").click();
+  await name("Robin");
+  await button("Save").click();
+  await expect(page.locator(".relative-actions")).toContainText("Robin Oak");
+  return { button, link, name, env, viewer: () => signIn(keys.viewer) };
+}
+
+test("build a branch from the tree and connect an independent person from the address lookup", async ({
+  page,
+  browserName,
+}) => {
+  const runtime = await start(true);
+  try {
+    const { button, link, name, env, viewer } = await emptyTree(page, runtime);
+    const nodes = page.locator(".react-flow__node");
+    const dialog = page.getByRole("dialog");
+    await button("Add child").click();
+    await name("June");
+    await expect(dialog).toContainText("June Oak is a child of Robin Oak");
+    if (browserName === "chromium")
+      await page.screenshot({ path: "test-results/new-relative.png" });
+    await button("Save and add another").click();
+    await expect(dialog.getByLabel("Given name(s)")).toHaveValue("");
+    await expect(dialog.getByLabel("Relationship to Robin Oak")).toHaveValue(
+      "child",
+    );
+    await name("Fern");
+    await button("Save").click();
+    await expect(nodes).toHaveCount(3);
+    await button("Person-centred").click();
+    const june = nodes.filter({ hasText: "June Oak" });
+    await expect(button("Person-centred")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(june).toBeVisible();
+    await june.focus();
+    await expect(june).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".relative-actions")).toContainText("June Oak");
+    await button("Fold branch").click();
+    await button("Add child").click();
+    await name("Lea");
+    await button("Save").click();
+    await expect(nodes.filter({ hasText: "Lea Oak" })).toBeVisible();
+    await expect(page.locator(".relative-actions")).toContainText("June Oak");
+    await nodes.filter({ hasText: "Robin Oak" }).click();
+    await button("Add parent").click();
+    await name("Eli");
+    await dialog
+      .getByRole("combobox", { name: "Type", exact: true })
+      .selectOption("adoptive");
+    await button("Save").click();
+    await expect(nodes.filter({ hasText: "Eli Oak" })).toBeVisible();
+    await link("People").click();
+    await link("Add a person").click();
+    await name("Alex");
+    await button("Save").click();
+    await expect(button("Link to family tree")).toBeVisible();
+    await button("Link to family tree").click();
+    await expect(
+      dialog.getByRole("combobox", { name: "Person", exact: true }),
+    ).toHaveValue("");
+    await button("Cancel").click();
+    await link("Relationships").click();
+    const choose = async (label: RegExp, person: string) => {
+      const field = page.getByRole("combobox", { name: label });
+      await field.selectOption({
+        label: await field
+          .locator("option")
+          .filter({ hasText: person })
+          .innerText(),
+      });
+    };
+    await choose(/Person speaking/, "Robin Oak");
+    await choose(/Person being addressed/, "Alex Oak");
+    await expect(
+      page.getByText("No relationship found in available data"),
+    ).toHaveCount(2);
+    await button("Link these two people in Family tree").click();
+    await expect(dialog).toContainText("Add a relative for Robin Oak");
+    await expect(dialog.locator("option:checked").first()).toContainText(
+      "Alex Oak",
+    );
+    await expect(button("Save")).toBeDisabled();
+    await dialog
+      .getByLabel("Relationship to Robin Oak")
+      .selectOption("partner");
+    await button("Save").click();
+    await expect(nodes).toHaveCount(6);
+    await page.reload();
+    await expect(nodes).toHaveCount(6);
+    await expect(dialog).toHaveCount(0);
+    expect(
+      await env.DB.prepare("SELECT count(*) FROM people").first("count(*)"),
+    ).toBe(6);
+    expect(
+      await env.DB.prepare("SELECT count(*) FROM relations").first("count(*)"),
+    ).toBe(5);
+    await button("Add spouse or partner").click();
+    await name("Alex");
+    await dialog.getByRole("button", { name: /Use Alex Oak/ }).click();
+    await button("Save").click();
+    await expect(dialog.getByRole("alert")).toContainText(
+      "This relationship already exists",
+    );
+    await page.keyboard.press("Escape");
+    await button("Sign out").click();
+    await viewer();
+    await link("Family tree").click();
+    await expect(nodes).toHaveCount(6);
+    await expect(button("Add child")).toHaveCount(0);
+    await link("People").click();
+    await expect(button("Add a relative")).toHaveCount(0);
+    await link("Relationships").click();
+    await choose(/Person speaking/, "Robin Oak");
+    await choose(/Person being addressed/, "Alex Oak");
+    await expect(page.locator(".answer")).toHaveCount(2);
+    await expect(button("Link these two people in Family tree")).toHaveCount(0);
+  } finally {
+    await runtime.mf.dispose();
+  }
+});
+
+test("mobile list, optional People link and private sibling", async ({
+  page,
+  browserName,
+}) => {
+  const runtime = await start(true);
+  try {
+    await page.setViewportSize({ width: 390, height: 820 });
+    const { button, link, name, env, viewer } = await emptyTree(page, runtime);
+    await expect(button("List")).toHaveAttribute("aria-pressed", "true");
+    await link("People").click();
+    await link("Add a person").click();
+    await name("May");
+    await page
+      .getByLabel("Link this person to an existing family member")
+      .check();
+    await page.getByLabel("Search by name or nickname").fill("Oak Robin");
+    await page
+      .getByRole("combobox", { name: "Person", exact: true })
+      .selectOption({ index: 1 });
+    await page.getByLabel("Relationship to Robin Oak").selectOption("parent");
+    await button("Save").click();
+    await expect(page).toHaveURL(/\/tree$/);
+    await expect(link("May Oak")).toBeVisible();
+    await page.getByLabel("Theme").selectOption("dark");
+    await button("简体中文").click();
+    await button("添加兄弟姐妹").click();
+    await page.getByLabel("名", { exact: true }).fill("雨");
+    await page.getByLabel("姓氏", { exact: true }).fill("林");
+    await page.getByLabel(/相对长幼/).selectOption("b_older");
+    await page.getByText(/更多关系设置/).click();
+    await page
+      .getByRole("combobox", { name: "可见性", exact: true })
+      .selectOption("admin");
+    const dialog = page.getByRole("dialog");
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    if (browserName === "chromium")
+      await page.screenshot({ path: "test-results/mobile-relative.png" });
+    await button("保存").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(link("林雨")).toBeVisible();
+    expect(
+      await env.DB.prepare("SELECT count(*) FROM relations").first("count(*)"),
+    ).toBe(2);
+    await button("English").click();
+    await button("Sign out").click();
+    await viewer();
+    await link("Family tree").click();
+    await button("Vertical").click();
+    await expect(page.locator(".react-flow__node")).toHaveCount(2);
+  } finally {
+    await runtime.mf.dispose();
+  }
+});

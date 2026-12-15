@@ -9,7 +9,7 @@ import {
 } from "../../../packages/domain/memory";
 import { DateEditor } from "./Details";
 import { ErrorBox } from "./Forms";
-import { useWrite } from "./Explore";
+import { useWrite } from "./useWrite";
 import { type Context, useMemories, dateLabel, order } from "./Timeline";
 import { api, queries, Failure } from "./api";
 const url = (m: Memory) => "/api/v1/media/" + m.id;

@@ -1,9 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  personInput,
   type Person,
   type Session,
   type Settings,
@@ -11,17 +10,19 @@ import {
 import {
   ends,
   search,
-  sameName,
   type Graph,
   type Relation,
 } from "../../../packages/domain/graph";
 import type { resolvePair } from "../../../packages/kinship";
 import { save, preference } from "../../../packages/i18n";
 import { api, queries } from "./api";
-import { Editor, ErrorBox, PersonFields, blank } from "./Forms";
-import { Profile, DateEditor } from "./Details";
+import { Editor, ErrorBox } from "./Forms";
+import { Profile } from "./Details";
 import { branch } from "./graph";
 import { Timeline } from "./Timeline";
+import { useWrite } from "./useWrite";
+import { RelationEditor, RelativeActions } from "./RelationEditor";
+import type { RelativeRole } from "./RelativeFields";
 import { Speak } from "./Speak";
 const Tree = lazy(() => import("./Tree"));
 type Props = {
@@ -30,7 +31,9 @@ type Props = {
   f: Settings;
   label: (p: Person) => string;
 };
+type TreeTarget = { anchor: string; existing?: string; relationId?: string };
 type Options = Props & {
+  openTree: (target: TreeTarget) => void;
   focus: string;
   centre: (id: string) => void;
   select: (a: string, b: string) => void;
@@ -63,254 +66,6 @@ function Picker({
     </label>
   );
 }
-export function useWrite(s: Session) {
-  const [error, setError] = useState<unknown>(),
-    [busy, setBusy] = useState(false);
-  const attempt = useRef({ data: "", key: "" });
-  async function write(
-    path: string,
-    body: unknown,
-    method = "POST",
-    version?: number,
-  ) {
-    const data = JSON.stringify([path, body, method, version]);
-    if (attempt.current.data !== data)
-      attempt.current = { data, key: crypto.randomUUID() };
-    setBusy(true);
-    setError(null);
-    try {
-      await api(path, s, body, method, version, attempt.current.key);
-      attempt.current.data = "";
-      await queries.invalidateQueries();
-      return true;
-    } catch (err) {
-      setError(err);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { write, busy, error };
-}
-function RelationEditor({
-  o,
-  p,
-  old,
-  close,
-}: {
-  o: Options;
-  p: Person;
-  old?: Relation | undefined;
-  close: () => void;
-}) {
-  const { t } = useTranslation();
-  const [kind, setKind] = useState(old?.kind ?? "biological"),
-    [type, setType] = useState(
-      old?.type === "parent"
-        ? old.parentId === p.id
-          ? "asParent"
-          : "asChild"
-        : old?.type === "partner"
-          ? "asPartner"
-          : old
-            ? "asSibling"
-            : "asParent",
-    );
-  const [id, pick] = useState(
-    old ? (ends(old).find((k) => k !== p.id) ?? "") : "",
-  );
-  const { write, error, busy } = useWrite(o.s);
-  const pair = type === "asPartner",
-    sibling = type === "asSibling";
-  const types = pair
-    ? ["marriage", "partnership", "unknown"]
-    : sibling
-      ? ["full", "half", "unknown"]
-      : ["biological", "adoptive", "step", "guardian", "unknown"];
-  const statuses = pair
-    ? ["current", "separated", "divorced", "widowed", "ended", "unknown"]
-    : ["current", "historical", "unknown"];
-  const [creating, create] = useState(false),
-    [newPerson, setPerson] = useState(blank);
-  const [startDate, start] = useState(
-      old && old.type !== "sibling" ? old.startDate : undefined,
-    ),
-    [endDate, end] = useState(
-      old && old.type !== "sibling" ? old.endDate : undefined,
-    );
-  const canSave = creating
-    ? personInput.safeParse(newPerson).success
-    : id && p.id !== id;
-  return (
-    <form
-      className="panel"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const values = Object.fromEntries(new FormData(e.currentTarget));
-        if (
-          creating &&
-          o.graph.people.some((x) => sameName(newPerson, x)) &&
-          !confirm(t("duplicate"))
-        )
-          return;
-        const other = creating ? "new" : id;
-        const body = {
-          ...values,
-          kind,
-          ...(!sibling ? { startDate, endDate } : {}),
-          ...(creating ? { newPerson } : {}),
-          ...(pair || sibling
-            ? { type: pair ? "partner" : "sibling", aId: p.id, bId: other }
-            : {
-                type: "parent",
-                parentId: type === "asParent" ? p.id : other,
-                childId: type === "asParent" ? other : p.id,
-              }),
-        };
-        if (
-          await write(
-            "relationships" + (old ? "/" + old.id : ""),
-            body,
-            old ? "PATCH" : "POST",
-            old?.version,
-          )
-        )
-          close();
-      }}
-    >
-      <strong>{o.label(p)}</strong>
-      <select
-        aria-label={t("type")}
-        disabled={!!old}
-        value={type}
-        onChange={(e) => {
-          setType(e.target.value);
-          setKind("unknown");
-        }}
-      >
-        {["asParent", "asChild", "asPartner", "asSibling"].map((k) => (
-          <option value={k} key={k}>
-            {t(k)}
-          </option>
-        ))}
-      </select>
-      {!old ? (
-        <>
-          <label>
-            <input
-              type="checkbox"
-              checked={creating}
-              onChange={(e) => create(e.target.checked)}
-            />
-            {t("newPerson")}
-          </label>
-          {creating ? (
-            <PersonFields value={newPerson} set={setPerson} />
-          ) : (
-            <Picker options={o} title="person" value={id} choose={pick} />
-          )}
-        </>
-      ) : (
-        <b>{o.label(o.graph.people.find((v) => v.id === id)!)}</b>
-      )}
-      <label>
-        {t("type")}
-        <select
-          value={kind}
-          onChange={(e) => setKind(e.target.value as typeof kind)}
-        >
-          {types.map((k) => (
-            <option key={k} value={k}>
-              {t(k === "step" ? "stepParent" : k)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {sibling ? (
-        <label>
-          {t("order")}
-          <select
-            name="relativeOrder"
-            defaultValue={
-              old?.type === "sibling"
-                ? old.aId === p.id
-                  ? old.relativeOrder
-                  : old.relativeOrder === "a_older"
-                    ? "b_older"
-                    : old.relativeOrder === "b_older"
-                      ? "a_older"
-                      : old.relativeOrder
-                : "unknown"
-            }
-          >
-            {["unknown", "a_older", "b_older", "same"].map((k, i) => (
-              <option key={k} value={k}>
-                {t(["unknown", "older", "younger", "same"][i]!)}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <label>
-          {t("status")}
-          <select
-            name="status"
-            defaultValue={
-              old && old.type !== "sibling" ? old.status : "current"
-            }
-          >
-            {statuses.map((k) => (
-              <option key={k} value={k}>
-                {t(k)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <label>
-        {t("certainty")}
-        <select name="certainty" defaultValue={old?.certainty}>
-          {["confirmed", "reported", "uncertain"].map((k) => (
-            <option key={k} value={k}>
-              {t(k)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {t("visibility")}
-        <select name="visibility" defaultValue={old?.visibility}>
-          <option value="family">{t("shared")}</option>
-          <option value="admin">{t("privateField")}</option>
-        </select>
-      </label>
-      {!sibling && (
-        <details>
-          <summary>
-            {t("startDate")} · {t("endDate")}
-          </summary>
-          <fieldset>
-            <legend>{t("startDate")}</legend>
-            <DateEditor value={startDate} set={start} />
-          </fieldset>
-          <fieldset>
-            <legend>{t("endDate")}</legend>
-            <DateEditor value={endDate} set={end} />
-          </fieldset>
-        </details>
-      )}
-      <ErrorBox error={error} />
-      <div className="actions">
-        <button type="button" onClick={close}>
-          {t("cancel")}
-        </button>
-        <button className="primary" disabled={!canSave || busy}>
-          {t("save")}
-        </button>
-      </div>
-    </form>
-  );
-}
 function PersonView({ o, p }: { o: Options; p: Person }) {
   const { t } = useTranslation(),
     navigate = useNavigate();
@@ -318,6 +73,7 @@ function PersonView({ o, p }: { o: Options; p: Person }) {
   const { write, busy, error } = useWrite(o.s);
   const [confirm, ask] = useState(false);
   const admin = o.s.role === "admin";
+  const relatives = o.graph.relations.filter((r) => ends(r).includes(p.id));
   const impact = useQuery({
     queryKey: ["impact", p.id],
     queryFn: () =>
@@ -331,15 +87,22 @@ function PersonView({ o, p }: { o: Options; p: Person }) {
     <>
       <h1>{o.label(p)}</h1>
       <div className="actions">
-        <button
-          onClick={() => {
-            o.centre(p.id);
-            navigate("/tree");
-          }}
-        >
+        {admin && (
+          <button className="primary" onClick={() => show(true)}>
+            {t("connections")}
+          </button>
+        )}
+        {admin && !relatives.length && o.graph.people.length > 1 && (
+          <button onClick={() => o.openTree({ anchor: p.id, existing: "" })}>
+            {t("linkTree")}
+          </button>
+        )}
+        <button onClick={() => o.openTree({ anchor: p.id })}>
           {t("focus")}
         </button>
-        <button onClick={() => o.select(p.id, "")}>{t("kin")}</button>
+        <button onClick={() => o.select(p.id, "")}>
+          {t("viewRelationship")}
+        </button>
         {admin && (
           <Link className="secondary" to={"/admin/people/" + p.id + "/edit"}>
             {t("edit")}
@@ -357,48 +120,48 @@ function PersonView({ o, p }: { o: Options; p: Person }) {
         }}
       />
       <h2>{t("relatives")}</h2>
-      {o.graph.relations
-        .filter((r) => ends(r).includes(p.id))
-        .map((r) => {
-          const other = ends(r).find((id) => id !== p.id)!,
-            person = o.graph.people.find((v) => v.id === other)!;
-          return (
-            <div className="row" key={r.id}>
-              <Link to={"/people/" + other}>{o.label(person)}</Link>
-              <span>
-                {t(
-                  r.type === "parent"
-                    ? r.parentId === p.id
-                      ? "child"
-                      : "parent"
-                    : r.type,
-                )}{" "}
-                · {t(r.kind === "step" ? "stepParent" : r.kind)}{" "}
-                {r.type !== "sibling" && t(r.status)}
-              </span>
-              <button onClick={() => o.select(p.id, other)}>{t("kin")}</button>
-              {admin && (
-                <>
-                  <button onClick={() => show(r)}>{t("edit")}</button>
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      if (window.confirm(t("unlink")))
-                        void write(
-                          "relationships/" + r.id,
-                          {},
-                          "DELETE",
-                          r.version,
-                        );
-                    }}
-                  >
-                    {t("remove")}
-                  </button>
-                </>
-              )}
-            </div>
-          );
-        })}
+      {relatives.map((r) => {
+        const other = ends(r).find((id) => id !== p.id)!,
+          person = o.graph.people.find((v) => v.id === other)!;
+        return (
+          <div className="row" key={r.id}>
+            <Link to={"/people/" + other}>{o.label(person)}</Link>
+            <span>
+              {t(
+                r.type === "parent"
+                  ? r.parentId === p.id
+                    ? "child"
+                    : "parent"
+                  : r.type,
+              )}{" "}
+              · {t(r.kind === "step" ? "stepParent" : r.kind)}{" "}
+              {r.type !== "sibling" && t(r.status)}
+            </span>
+            <button onClick={() => o.select(p.id, other)}>
+              {t("viewRelationship")}
+            </button>
+            {admin && (
+              <>
+                <button onClick={() => show(r)}>{t("edit")}</button>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm(t("unlink")))
+                      void write(
+                        "relationships/" + r.id,
+                        {},
+                        "DELETE",
+                        r.version,
+                      );
+                  }}
+                >
+                  {t("remove")}
+                </button>
+              </>
+            )}
+          </div>
+        );
+      })}
       {admin && (
         <>
           {edit ? (
@@ -411,9 +174,6 @@ function PersonView({ o, p }: { o: Options; p: Person }) {
             />
           ) : (
             <div className="actions">
-              <button className="primary" onClick={() => show(true)}>
-                {t("connections")}
-              </button>
               <button onClick={() => ask(true)}>{t("remove")}</button>
             </div>
           )}
@@ -442,7 +202,11 @@ function PersonView({ o, p }: { o: Options; p: Person }) {
     </>
   );
 }
-function Directory({ o }: { o: Options }) {
+function Directory({ o, editable = true }: { o: Options; editable?: boolean }) {
+  const admin = editable && o.s.role === "admin";
+  const [adding, add] = useState("");
+  const person = o.graph.people.find((p) => p.id === adding);
+  const linked = new Set(o.graph.relations.flatMap(ends));
   const { t } = useTranslation();
   const [q, set] = useState(""),
     [life, status] = useState(""),
@@ -526,9 +290,18 @@ function Directory({ o }: { o: Options }) {
         <div key={p.id} className="row">
           <Link to={"/people/" + p.id}>{o.label(p)}</Link>
           <small>{p.id.slice(-5)}</small>
-          <button onClick={() => o.select(p.id, "")}>{t("kin")}</button>
+          {admin && !linked.has(p.id) && <small>{t("unlinked")}</small>}
+          {admin && (
+            <button onClick={() => add(p.id)}>{t("connections")}</button>
+          )}
+          <button onClick={() => o.select(p.id, "")}>
+            {t("viewRelationship")}
+          </button>
         </div>
       ))}
+      {admin && person && (
+        <RelationEditor o={o} p={person} close={() => add("")} />
+      )}
       {rows.length > limit && (
         <button onClick={() => more(limit + 50)}>{t("next")}</button>
       )}
@@ -715,21 +488,117 @@ function Answers({ o, a, b }: { o: Options; a: string; b: string }) {
     </>
   );
 }
+function TreePage({
+  o,
+  initial,
+  printing,
+}: {
+  o: Options;
+  initial: TreeTarget | undefined;
+  printing: boolean;
+}) {
+  const { t } = useTranslation();
+  const [mode, view] = useState(() =>
+    innerWidth < 640 && !printing ? "list" : "vertical",
+  );
+  const [editing, edit] = useState<
+    { anchor: string; role?: RelativeRole; existing?: string } | undefined
+  >(initial?.existing !== undefined ? initial : undefined);
+  const [last, saved] = useState(initial?.relationId);
+  const admin = !printing && o.s.role === "admin";
+  const anchor = o.graph.people.find((p) => p.id === editing?.anchor);
+  const focused = o.graph.people.find((p) => p.id === o.focus);
+  const actions = (p: Person) =>
+    admin && (
+      <RelativeActions
+        person={p}
+        name={o.label(p)}
+        add={(role) => edit({ anchor: p.id, role })}
+      />
+    );
+  if (!focused)
+    return (
+      <>
+        <h1>{t("tree")}</h1>
+        <p>{t("empty")}</p>
+        {admin && (
+          <Link className="primary" to="/admin/people/new">
+            {t("addFirst")}
+          </Link>
+        )}
+      </>
+    );
+  return (
+    <>
+      <div className="tree-title">
+        <h1>{t("tree")}</h1>
+        <Picker
+          options={o}
+          title="centre"
+          choose={(id) => {
+            if (id) {
+              saved(undefined);
+              o.centre(id);
+            }
+          }}
+          value={o.focus}
+        />
+        <div className="actions">
+          {["vertical", "centred", "list"].map((k) => (
+            <button key={k} aria-pressed={mode === k} onClick={() => view(k)}>
+              {t(k)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {mode === "list" ? (
+        <>
+          {actions(focused)}
+          <Directory o={o} editable={!printing} />
+        </>
+      ) : (
+        <Suspense fallback={<p>{t("loading")}</p>}>
+          <Tree
+            key={mode + o.focus}
+            {...o}
+            centre={(id) => {
+              saved(undefined);
+              o.centre(id);
+            }}
+            mode={mode}
+            actions={actions}
+            lastRelation={last}
+          />
+        </Suspense>
+      )}
+      {admin && anchor && editing && (
+        <RelationEditor
+          o={o}
+          p={anchor}
+          role={editing.role}
+          existing={editing.existing}
+          close={() => edit(undefined)}
+          saved={saved}
+        />
+      )}
+    </>
+  );
+}
+
 export function Explore({
   options: o,
+  target,
   a,
   b,
 }: {
   options: Options;
+  target: TreeTarget | undefined;
   a: string;
   b: string;
 }) {
   const { t } = useTranslation(),
     { pathname } = useLocation(),
     navigate = useNavigate();
-  const [mode, view] = useState(() =>
-    innerWidth < 640 && pathname !== "/tree/print" ? "list" : "vertical",
-  );
   const list = o.graph.people;
   const person = list.find(
     (p) =>
@@ -760,33 +629,12 @@ export function Explore({
     return <RelationshipManager o={o} />;
   if (pathname === "/tree" || pathname === "/tree/print")
     return (
-      <>
-        <div className="tree-title">
-          <h1>{t("tree")}</h1>
-          <Picker
-            options={o}
-            title="centre"
-            choose={o.centre}
-            value={o.focus}
-          />
-          <div className="actions">
-            {["vertical", "centred", "list"].map((k) => (
-              <button key={k} aria-pressed={mode === k} onClick={() => view(k)}>
-                {t(k)}
-              </button>
-            ))}
-          </div>
-        </div>
-        {mode === "list" ? (
-          <Directory o={o} />
-        ) : o.focus ? (
-          <Suspense fallback={<p>{t("loading")}</p>}>
-            <Tree key={mode + o.focus} {...o} mode={mode} />
-          </Suspense>
-        ) : (
-          <p>{t("empty")}</p>
-        )}
-      </>
+      <TreePage
+        key={pathname}
+        o={o}
+        initial={target}
+        printing={pathname === "/tree/print"}
+      />
     );
   if (pathname !== "/relationships" && pathname !== "/admin/kinship")
     return <p>{t("NOT_FOUND")}</p>;
@@ -828,7 +676,21 @@ export function Explore({
         b &&
         list.some((p) => p.id === a) &&
         list.some((p) => p.id === b) && (
-          <Answers key={a + b} o={o} a={a} b={b} />
+          <>
+            {pathname === "/relationships" &&
+              o.s.role === "admin" &&
+              a !== b && (
+                <div className="actions">
+                  <button
+                    className="primary"
+                    onClick={() => o.openTree({ anchor: a, existing: b })}
+                  >
+                    {t("linkPair")}
+                  </button>
+                </div>
+              )}
+            <Answers key={a + b} o={o} a={a} b={b} />
+          </>
         )}
     </>
   );
@@ -836,6 +698,12 @@ export function Explore({
 export function useExplorer(props: Props) {
   const navigate = useNavigate();
   const [focus, set] = useState(preference("focus", ""));
+  const [target, setTarget] = useState<TreeTarget>();
+  const { pathname } = useLocation();
+  // Keep the handoff in memory only, and consume it on entering the tree.
+  useEffect(() => {
+    if (pathname === "/tree") setTarget(undefined);
+  }, [pathname]);
   const [[a, b], choose] = useState<[string, string]>(["", ""]);
   const list = props.graph.people;
   const centre = (id: string) => {
@@ -852,7 +720,17 @@ export function useExplorer(props: Props) {
     ) ||
     list[0]?.id ||
     "";
-  return { options: { ...props, focus: validated, centre, select }, a, b };
+  const openTree = (target: TreeTarget) => {
+    centre(target.anchor);
+    setTarget(target);
+    navigate("/tree");
+  };
+  return {
+    options: { ...props, focus: validated, centre, select, openTree },
+    a,
+    b,
+    target,
+  };
 }
 function RelationshipManager({ o }: { o: Options }) {
   const { t } = useTranslation();
