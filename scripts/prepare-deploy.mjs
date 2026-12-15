@@ -1,11 +1,10 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import assert from "node:assert/strict";
 
 const safe = z.string().regex(/^[a-z][a-z0-9-]{1,61}[a-z0-9]$/);
 const targetSchema = z.strictObject({
-  name: safe,
+  name: z.literal("familyroots"),
   instanceId: z.uuid(),
   database: safe,
   databaseId: z.uuid(),
@@ -21,7 +20,7 @@ const targetSchema = z.strictObject({
   }),
   namespace: z.string().regex(/^[1-9]\d{0,8}$/),
   authVersion: z.string().regex(/^[1-9]\d*$/),
-  environment: z.enum(["staging", "production"]),
+  environment: z.literal("production"),
 });
 export const requiredSecrets = [
   "ADMIN_PASSCODE_VERIFIER",
@@ -31,8 +30,18 @@ export const requiredSecrets = [
 ];
 export const configPath = "dist/familyroots/target.json";
 
-export function cloudTarget(env) {
-  for (const key of [...requiredSecrets, "ADMIN_PASSCODE", "VIEWER_PASSCODE"]) {
+export function deploymentConfig(env) {
+  assert(
+    env.FR_ENV === "production",
+    "Set FR_ENV=production for the single familyroots Worker",
+  );
+  for (const key of [
+    ...requiredSecrets,
+    "ADMIN_PASSCODE",
+    "VIEWER_PASSCODE",
+    "USER_PASSCODE",
+    "USER_PASSCODE_VERIFIER",
+  ]) {
     assert(
       !Object.hasOwn(env, key) && !Object.hasOwn(env, "VITE_" + key),
       key + " must never be in the build environment",
@@ -55,36 +64,25 @@ export function cloudTarget(env) {
       "Missing or invalid Workers Builds settings: " +
         result.error.issues.map((i) => i.path.join(".")).join(", "),
     );
-  const t = result.data;
+  const target = result.data;
   assert(
-    !/\.(?:invalid|localhost|test|example|workers\.dev)$/.test(t.origin) &&
-      !/(?:\/\/|\.)example\.(?:org|net|com)$/.test(t.origin),
+    !/\.(?:invalid|localhost|test|example|workers\.dev)$/.test(target.origin) &&
+      !/(?:\/\/|\.)example\.(?:org|net|com)$/.test(target.origin),
     "FR_ORIGIN must be your HTTPS custom domain",
   );
   assert(
-    t.database !== "familyroots-local" && t.bucket !== "familyroots-local",
+    target.database !== "familyroots-local" &&
+      target.bucket !== "familyroots-local",
     "Local bindings cannot be deployed",
   );
   assert(
-    ![t.instanceId, t.databaseId].some((id) =>
+    ![target.instanceId, target.databaseId].some((id) =>
       /^(?:00000000|11111111|22222222)-/.test(id),
-    ) && t.instanceId.toLowerCase() !== t.databaseId.toLowerCase(),
+    ) && target.instanceId.toLowerCase() !== target.databaseId.toLowerCase(),
     "Replace the example IDs with distinct UUIDs",
   );
-  return t;
-}
-
-export function deploymentConfig(input, cloud = false) {
-  const target = targetSchema.parse(input);
   const root = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
-  assert(
-    !target.databaseId.startsWith("00000000-") &&
-      target.bucket !== root.r2_buckets[0].bucket_name,
-  );
-  assert(
-    !target.name.includes("demo") &&
-      (cloud ? target.name === root.name : target.name !== root.name),
-  );
+  assert.equal(root.name, target.name);
   assert(
     !root.routes &&
       !root.route &&
@@ -115,7 +113,7 @@ export function deploymentConfig(input, cloud = false) {
       AUTH_VERSION: target.authVersion,
       ALLOWED_ORIGIN: target.origin,
     },
-    ...(cloud ? { secrets: { required: requiredSecrets } } : {}),
+    secrets: { required: requiredSecrets },
   };
 }
 export function writeTarget(config) {
@@ -128,14 +126,4 @@ export function writeTarget(config) {
   writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n", {
     mode: 0o600,
   });
-}
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  const input = JSON.parse(
-    readFileSync(process.argv[2] ?? ".private/target.json", "utf8"),
-  );
-  writeTarget(deploymentConfig(input));
-  console.log("Prepared CLI configuration. No deployment performed.");
 }

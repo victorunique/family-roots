@@ -47,11 +47,13 @@ export async function config(c: C) {
   } = c.env;
   if (
     !DB ||
+    !c.env.MEDIA ||
     !AUTH_RATE_LIMIT ||
     !AUTH_VERSION ||
     !INSTANCE_ID ||
     !origin ||
-    (!local(c) && !origin.startsWith("https://")) ||
+    (!local(c) &&
+      (c.env.APP_ENV !== "production" || !origin.startsWith("https://"))) ||
     !verifier.test(v) ||
     !verifier.test(a) ||
     v === a ||
@@ -60,6 +62,7 @@ export async function config(c: C) {
     s === r
   )
     fail(503, "UNAVAILABLE");
+  if (new URL(c.req.url).origin !== origin) fail(403, "FORBIDDEN");
   for (const str of [s, r, ...a.split(":").slice(1), ...v.split(":").slice(1)])
     if (encode(decode(str)) !== str) fail(503, "UNAVAILABLE");
   c.set(

@@ -3,11 +3,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { unstable_splitSqlQuery } from "wrangler";
 import { credentials } from "../scripts/credentials.mjs";
 import type { Env } from "../apps/worker/src/core";
-export async function start(browser = false) {
+export async function start(browser = false, production = false) {
   const keys = credentials();
   const base = {
     ...keys.bindings,
-    APP_ENV: "test",
+    APP_ENV: production ? "production" : "test",
     INSTANCE_ID: crypto.randomUUID(),
     AUTH_VERSION: "1",
     ALLOWED_ORIGIN: "http://localhost:5173",
@@ -19,6 +19,7 @@ export async function start(browser = false) {
       d1Databases: ["DB"],
       r2Buckets: ["MEDIA"],
       host: "127.0.0.1",
+      https: production,
       port,
       ...(browser
         ? {

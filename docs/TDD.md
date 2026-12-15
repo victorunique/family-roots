@@ -41,7 +41,7 @@
 - [14. 审计、回收站及永久删除](#14-审计回收站及永久删除)
 - [15. 数据交换及完整备份](#15-数据交换及完整备份)
 - [16. 批量导入及恢复状态机](#16-批量导入及恢复状态机)
-- [17. Demo、配置及初始化](#17-demo配置及初始化)
+- [17. 生产配置及初始化](#17-生产配置及初始化)
 - [18. 免费额度、性能及可靠性](#18-免费额度性能及可靠性)
 - [19. 安全威胁建模](#19-安全威胁建模)
 - [20. 测试设计及需求追踪](#20-测试设计及需求追踪)
@@ -60,7 +60,7 @@
 - 家谱是有类型的属性图而非严格树；保留生物、收养、继亲、伴侣及历史关系语义，任意两人双向称谓由可见图确定性计算。
 - 中英双语、儿童教育风、Light/Dark/System、键盘与触屏、真实 Safari 等兼容；不做儿童小游戏。
 - 一千人性能验收、不设置固定人数及代数上限；计算及请求设资源预算，超限可说明、重试或分批。
-- 真实数据与 Demo 完全隔离；支持 JSON/CSV 无损完整备份（含媒体）和 GEDCOM 核心交换；无自动备份、GitHub Actions/Workflows。
+- 生产数据与本地测试完全隔离；支持 JSON/CSV 无损完整备份（含媒体）和 GEDCOM 核心交换；无自动备份、GitHub Actions/Workflows。
 
 ### 1.2 技术选择及取舍
 
@@ -89,9 +89,7 @@
 flowchart LR
   GH[Public GitHub repository] --> BUILD[Cloudflare Workers Builds]
   BUILD --> PROD[Production Worker + Static Assets]
-  BUILD --> DEMO[Independent Demo Worker]
   FAMILY[Family browser] -->|HTTPS same origin| PROD
-  VISITOR[Public visitor] --> DEMO
   subgraph PRODENV[Production trust boundary]
     PROD --> API[Hono API and access policy]
     API --> DB[(D1 primary)]
@@ -99,18 +97,16 @@ flowchart LR
     SECRET[Secrets] --> API
     API --> RATE[Rate limiting binding]
   end
-  DEMO --> FIX[Bundled fictional fixtures]
   FAMILY --> LOCAL[In-memory graph, kinship and layout Web Workers]
-  VISITOR --> DEMOMEM[Local demo copy only]
 ```
 
-信任边界：浏览器，包括管理员浏览器，一律不可信；客户端校验、隐藏按钮和 Demo 模式标志均不是授权机制。生产 Worker 是唯一业务数据入口；D1/R2 仅通过 server bindings 访问。开源者、部署者、Admin、Viewer 权限不同；Cloudflare 账户管理员可以直接读取资源，产品不承诺抵御平台所有者。部署者的生产资源与公开 repo、构建预览、测试环境分开。
+信任边界：浏览器，包括管理员浏览器，一律不可信；客户端校验、隐藏按钮和 URL 参数均不是授权机制。生产 Worker 是唯一业务数据入口；D1/R2 仅通过 server bindings 访问。开源者、部署者、Admin、Viewer 权限不同；Cloudflare 账户管理员可以直接读取资源，产品不承诺抵御平台所有者。部署者的生产资源与公开 repo 和本地测试数据分开。
 
 ### 2.2 请求分层与路由
 
 - 公共静态 HTML/JS/CSS/插画无真实数据。前端路由允许 SPA shell fallback，但 `/api`、`/api/*` MUST 先进入 Worker；未知 API 返回 JSON 404，浏览器直接打开媒体 URL 也不可得到 SPA 200 假响应。Worker 不为 API 回落到 assets。
 - 静态文件缓存按文件哈希；入口 HTML 不含家庭名称且建议 no-cache。所有认证、业务、媒体和导出响应 `Cache-Control: private, no-store`；禁止 CDN cache everything 规则覆盖。
-- API 调用经 HTTPS 同源；不设置 `Access-Control-Allow-Origin: *`；拒绝跨源写入。Cookie host-only，生产和 Demo 不共享 Cookie 或资源。
+- API 调用经 HTTPS 同源；不设置 `Access-Control-Allow-Origin: *`；拒绝跨源写入。Cookie host-only，只接受配置的站点来源。
 - Worker 先匹配路由、限制体积、校验配置、认证、授权、schema validation，再进入 service/repository。所有数据出口（JSON、媒体流、错误、导出）执行统一投影；静态 shell 不作授权。
 - D1 直接使用 primary binding，不开启 read replication，不使用 first-unconstrained。D1 `batch()` 原子执行；不手工发送 BEGIN/COMMIT。参见 [T1][T2][T3]。
 
@@ -135,11 +131,10 @@ sequenceDiagram
 | 环境 | 资源 | 数据 | 部署 |
 | --- | --- | --- | --- |
 | local | Vite/workerd local D1/R2 | 虚构 seed | pnpm dev；禁止 remote bindings |
-| test | 独立临时本地 DB/bucket 或独立 Cloudflare test | 虚构；每 suite 隔离 | 本地测试命令及显式部署 |
-| production | 部署者独占 D1、R2、Secrets | 真实私人资料 | Workers Builds / CLI |
-| demo | 独立 Worker + assets；无 DB/R2/生产 secrets | 固定虚构 fixtures，浏览器内存 | 独立 build target |
+| test | 临时本地 DB/bucket | 虚构，每套用例隔离 | 仅本机测试或 CI 临时进程 |
+| production | 部署者独占 D1、R2、Secrets | 真实私人资料 | Workers Builds，仅 main |
 
-生产关闭 `workers.dev` 和 preview URLs，或同等认证且资源明确隔离；默认禁止预览绑定生产。私人站点 `familyroots.example.invalid` 只作为部署配置示例；其他家庭自定义域名。Demo 的域名由部署者选择，未指定，不自动假设任何域名已存在。
+生产仅使用已绑定的自定义域名。关闭 `workers.dev`、预览 URL 与分支部署。local 和 test 仅在回环地址运行，均要求 Passcode。
 
 ## 3. 工程结构与依赖
 
@@ -155,7 +150,7 @@ familyroots/
 │   │       ├── features/             # auth, people, tree, kinship, media,
 │   │       │                         # events, stories, admin, exchange
 │   │       ├── components/           # Accessible UI primitives
-│   │       ├── adapters/             # HTTP / demo data port
+│   │       ├── adapters/             # HTTP data port
 │   │       ├── workers/              # layout, kinship, exchange parsing
 │   │       └── styles/               # Design tokens and print styles
 │   └── worker/
@@ -174,13 +169,12 @@ familyroots/
 │   ├── exchange/                     # GEDCOM, JSON, CSV, archive contract
 │   └── i18n/                         # zh-CN, en-GB dictionaries
 ├── migrations/                       # ordered SQL, root config points here
-├── fixtures/                         # demo, golden, performance, exchange
+├── fixtures/                         # golden, performance, exchange
 ├── tests/{integration,e2e,security,performance}/
 ├── scripts/                          # config, passcode, verify, seed
 ├── docs/{PRD.md,TDD.md,adr/}
 ├── vite.config.ts                    # root points to apps/web + worker
 ├── wrangler.example.jsonc
-├── wrangler.demo.jsonc               # no production bindings
 ├── pnpm-workspace.yaml
 ├── pnpm-lock.yaml
 ├── package.json
@@ -213,12 +207,12 @@ flowchart TD
 
 ### 3.3 工具链与命令契约
 
-Node 选择 Phase 1 时仍受支持且同时满足 Vite、Wrangler、Playwright 的 LTS；pnpm、React 等版本锁定在 package.json/lockfile，禁止凭本文虚构版本号。`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noImplicitOverride` 开启；`unknown` 经 schema narrowing；禁用无解释的 `@ts-ignore`。TypeScript project references 或 workspace package exports 确保可独立检查。Worker 运行时避免 Node-only 依赖，若需 nodejs_compat 须验证 bundle 和安全。生产构建不包含 test fixtures（独立 Demo target 除外）或 source maps 中的私密数据。
+Node 选择 Phase 1 时仍受支持且同时满足 Vite、Wrangler、Playwright 的 LTS；pnpm、React 等版本锁定在 package.json/lockfile，禁止凭本文虚构版本号。`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noImplicitOverride` 开启；`unknown` 经 schema narrowing；禁用无解释的 `@ts-ignore`。TypeScript project references 或 workspace package exports 确保可独立检查。Worker 运行时避免 Node-only 依赖，若需 nodejs_compat 须验证 bundle 和安全。生产构建不包含 test fixtures或 source maps 中的私密数据。
 
 | 命令 | 合约 |
 | --- | --- |
 | `pnpm dev` | 本地 SPA+Hono/workerd 同源运行 |
-| `pnpm build` / `pnpm build:demo` | 独立产物；不读取真实数据 |
+| `pnpm build:cloudflare` / `pnpm deploy:cloudflare` | 编译与部署一个生产 Worker，前端和 API 同源 |
 | `pnpm lint` / `pnpm format:check` / `pnpm typecheck` | 全 workspace 非交互检查 |
 | `pnpm test:unit` / `pnpm test:component` | Vitest、RTL |
 | `pnpm test:integration` / `pnpm test:e2e` | Workers runtime、Playwright |
@@ -481,15 +475,15 @@ SELECT EXISTS(SELECT 1 FROM descendants WHERE id=?4) AS would_cycle;
 
 ### 6.3 权限矩阵和统一投影
 
-| 资源/操作 | Public | Viewer | Admin | Demo |
-| --- | --- | --- | --- | --- |
-| 静态 shell、健康检查、登录 | 是 | 是 | 是 | 独立静态 |
-| 基础人物、授权关系/称谓 | 否 | family 可见 | 全部 | 虚构 |
-| Admin-only 字段/关系/事件/媒体 | 否 | 否 | 是 | 仅虚构 |
-| 编辑、关联、审计、回收站 | 否 | 否 | 是 | 内存模拟 |
-| PNG/SVG/打印 | 否 | 只含授权 | 是 | 虚构 |
-| 完整备份/导入/恢复 | 否 | 否 | 是 | 仅安全示例 |
-| Secrets 维护 | 否 | 否 | 否 | 否 |
+| 资源/操作 | Public | Viewer | Admin |
+| --- | --- | --- | --- |
+| 静态 shell、健康检查、登录 | 是 | 是 | 是 |
+| 基础人物、授权关系/称谓 | 否 | family 可见 | 全部 |
+| Admin-only 字段/关系/事件/媒体 | 否 | 否 | 是 |
+| 编辑、关联、审计、回收站 | 否 | 否 | 是 |
+| PNG/SVG/打印 | 否 | 只含授权 | 是 |
+| 完整备份/导入/恢复 | 否 | 否 | 是 |
+| Secrets 维护 | 否 | 否 | 否 |
 
 `AccessContext` 在 middleware 构造，不接收客户端角色。Repository 查询必须带 generation + role filter，Policy layer 使用显式 DTO 白名单二次投影，不用 `{...row}`。对字段 `family/admin`，缺少 visibility entry 采用 schema 白名单默认。人物 ID、非私密姓名/未知占位、必要可见连接为基本图谱；允许管理员隐藏敏感关系类型/边，但不能把姓名隐式泄漏为 fallback。默认 sensitive 字段为完整生日、去世日期、出生地/城市、祖籍、简介、照片、别称中的私人资料；性别默认 family-visible，Admin 可逐人设置 admin，隐藏后不可用于称谓推断，不从头像猜测。
 
@@ -1194,23 +1188,13 @@ sequenceDiagram
 - 暂存空间不足、R2 quota 不够、D1 rows write 限制时不触碰 active；提示在新实例恢复或待额度恢复，不能通过禁用审计/完整性来降低成本。
 - 完整恢复只对可信格式及实际验证的 full manifest 成功；data-only 导入使用明确的追加/数据恢复模式，不声称已还原媒体。未知 schemaVersion 拒绝写入，提供升级版本指引。
 
-## 17. Demo、配置及初始化
+## 17. 生产配置及初始化
 
-### 17.1 构建级隔离
+### 17.1 生产入口
 
-Demo 采用独立入口 `apps/web/src/demo-entry.tsx`（或独立 Vite build mode），通过 `FamilyDataPort` 注入 `DemoRepository` 内存实现；生产入口只注入 HTTP adapter。不根据 query string、LocalStorage、Cookie 或运行时 `isDemo` 切换到真实 API。Demo 产物只含合成 fixtures，配置无 production D1/R2 binding、Secrets、私人域名/API URL。Demo Worker 可只提供 Static Assets，所有 `/api` 请求返回明确不可用/404（可用极小 Worker stub 保证非 SPA fallback），不向生产发起 fetch。CSP `connect-src 'self'`，禁止跨域 API；生产也不接受 Demo origin 写请求。
+唯一发布目标是 `familyroots`。生产配置要求 `FR_ENV=production`，不接受其他环境。一个登录入口按两套验证器区分 Admin 和 User（内部角色 `viewer`）。静态页面、登录和非敏感健康检查以外的业务端点必须有有效会话。路由和查询参数不能切换身份。所有业务 API 读写检查请求目标来源，写请求另核对 Origin，已登录写操作还需验证 CSRF。生产会话使用 Secure、HttpOnly 的主机专属 Cookie。
 
-```ts
-interface FamilyDataPort {
-  getGraph(): Promise<GraphSnapshot>;
-  getPerson(id:string): Promise<unknown>; // concrete DTO defined in domain
-  createPerson(input:unknown): Promise<unknown>;
-  updatePerson(id:string, version:number, input:unknown): Promise<unknown>;
-  // additional typed operations by feature
-}
-```
-
-生产实现与 Demo 共享前端领域规则、图谱渲染、称谓、事件和样式，不共享持久化。Demo 无需 Passcode，固定虚构人物和示例照片（自制/可再分发许可），允许临时编辑、删除/恢复模拟、图导出及示例备份；刷新/重置恢复 fixtures。不允许用户上传真实私人文件或导入真实备份，使用内置模拟输入演示流程。显著 Demo banner、无真实家庭信息。测试对构建产物扫描生产域名、真实资源绑定及私人数据，Playwright 拦截外部请求并确认无生产连接；环境隔离为 GA 阻断项。
+数据迁移章节中的 staging 指同一 D1 内部导入任务的非活跃数据代，见 §16。该标记不用于环境配置。
 
 ### 17.2 首次启动和设置
 
@@ -1221,12 +1205,12 @@ Migration 创建空 active generation、`instance_state`、默认 `family_settin
 | 类型 | 配置 | 读取端 |
 | --- | --- | --- |
 | Secret | VIEWER_PASSCODE_VERIFIER, ADMIN_PASSCODE_VERIFIER, CSRF_SECRET, RATE_KEY_SECRET | Worker only |
-| 环境变量 | INSTANCE_ID, AUTH_VERSION, APP_ENV, ALLOWED_ORIGIN, MAX_MEDIA_BYTES, MAX_DB_EST_BYTES | Worker；不得用 VITE_* 暴露秘密 |
+| 环境变量 | INSTANCE_ID, AUTH_VERSION, APP_ENV, ALLOWED_ORIGIN | Worker；不得用 VITE_* 暴露秘密 |
 | Bindings | DB, MEDIA, AUTH_RATE_LIMIT（及可选 WRITE_RATE_LIMIT） | Worker only |
 | 业务设置 | family title, timezone, logo, focus, visibility defaults, per-instance quota | D1，按角色投影 |
 | 设备偏好 | locale, theme, density, focus ID | 浏览器 localStorage，最小信息 |
 
-`APP_ENV` 生产不能使用 demo/test bypass；配置校验在每个 Worker isolate 首次处理业务请求时检查格式/存在性（只缓存非私人配置，不能缓存授权结果），失败返回通用 503；health 不披露具体错误，部署者通过受控诊断查看非秘密错误类型。环境变量允许的 origin 必须为实际 HTTPS 站点；作者目标 `https://familyroots.example.invalid`，不在通用源码默认填入。
+`APP_ENV` 生产必须为 production；配置校验在每个 Worker isolate 首次处理业务请求时检查格式/存在性（只缓存非私人配置，不能缓存授权结果），失败返回通用 503；health 不披露具体错误，部署者通过受控诊断查看非秘密错误类型。环境变量允许的 origin 必须为实际 HTTPS 站点；作者目标 `https://familyroots.example.invalid`，不在通用源码默认填入。
 
 ## 18. 免费额度、性能及可靠性
 
@@ -1283,13 +1267,13 @@ Migration 创建空 active generation、`instance_state`、默认 `family_settin
 | SQL injection | 搜索/排序/import | prepared statements、allowlist column/section、禁止用户 SQL |
 | ZIP/CSV/文件攻击 | archive、PDF、图片 | 路径和膨胀限制、typed cell、防公式、签名/metadata/hash/size 校验、PDF attachment |
 | 数据破坏/竞态 | 两 Admin、导入、清理 | guard + batch、乐观锁、幂等、stage seal/topology proof、跨 R2 补偿 |
-| Demo/preview 泄漏 | mode flag/Cloudflare bindings | 独立产物和配置、禁止 production bindings、网络负例 |
+| 非授权入口 | 站点来源与身份伪造 | 关闭预览，校验 HTTPS 来源、会话和角色 |
 | 资源耗尽 | 大图/深路径/大上传/滥用 | CPU/字节/状态预算、分批、取消、配额、限流、真实 Free 压测 |
 | 公共代码泄密 | Git 历史、fixtures、traces | 虚构数据、gitignore、secret scanning、真实生产配置外置、漏洞披露渠道 |
 
 ### 19.2 响应安全头
 
-Worker 和静态 assets 的安全头均要配置并验收（静态 `_headers` 或当期官方支持方式，API middleware 单独添加，不假设静态规则覆盖 Worker 响应）：`Strict-Transport-Security: max-age=31536000`（部署者确认子域管理策略后再加 includeSubDomains）、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`、`X-Robots-Tag: noindex, nofollow`（生产私人站点；Demo 可单独决定索引）、`Permissions-Policy` 禁用不需要的 camera/microphone/geolocation 等能力。CSP 拟定：
+Worker 和静态 assets 的安全头均要配置并验收（静态 `_headers` 或当期官方支持方式，API middleware 单独添加，不假设静态规则覆盖 Worker 响应）：`Strict-Transport-Security: max-age=31536000`（部署者确认子域管理策略后再加 includeSubDomains）、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`、`X-Robots-Tag: noindex, nofollow`（生产私人站点）、`Permissions-Policy` 禁用不需要的 camera/microphone/geolocation 等能力。CSP 拟定：
 
 ```text
 Content-Security-Policy:
@@ -1314,7 +1298,7 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 | --- | --- | --- |
 | Unit | Vitest | date bounds、生肖、规则、graph invariants、visibility projection、schema、CSV codec、GEDCOM parser、job state |
 | Component | React Testing Library | 登录、焦点、语言/主题、A/B、编辑冲突、空/错误/加载、语音降级、隐私渲染 |
-| Integration | Cloudflare 官方 Workers/Vitest 集成、真实独立测试实例 | D1 migrations、batch rollback、R2、Auth/ACL、API schema、import/restore、quota |
+| Integration | 临时本地 workerd 和 D1/R2，生产站点手工走查 | D1 migrations、batch rollback、R2、Auth/ACL、API schema、import/restore、quota |
 | E2E | Playwright | 三引擎、桌面/移动 viewport、真实跨页旅程和负例 |
 | Security | Vitest/Playwright + 手工 review | threat matrix、fuzz parser、隔离、CSP、credential/secret checks |
 | Performance | Playwright + Worker dashboard | §18 指标；千人、多路径、Free CPU、真实设备 |
@@ -1324,7 +1308,7 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 
 ### 20.2 Fixture 与数据验证
 
-- `fixtures/demo`：虚构多代家庭，覆盖父/母系、姓名双语、同名、收养、继亲、历史伴侣、缺失日期、不同可见性（Demo 内容仍虚构）。照片/PDF 自制或许可允许再分发。
+- `fixtures/family.ts`：虚构多代家庭，覆盖父/母系、姓名双语、同名、收养、继亲、历史伴侣、缺失日期、不同可见性。照片/PDF 自制或许可允许再分发。
 - `fixtures/kinship`：≥200 directed golden cases，按 §9.6 分类，包含反向和证据路径；文化审核标注规则版本、预期依据。
 - `fixtures/performance`：1,000 人、20+代、1,500–2,500 边，谱系坍缩、多重伴侣、断开分支；生成器稳定 seed，DAG 校验后导入。
 - `fixtures/exchange`：GEDCOM 5.5.1/7.0 双版本（单亲/多婚姻/收养/缺失日期/多语言），JSON/CSV 全量业务包、media 哈希、分卷、损坏包和攻击样例。
@@ -1347,9 +1331,9 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 | E2E-11 | 审计/回收站 | before/after、回退、恢复依赖、永久删除 re-confirm |
 | E2E-12 | 家谱导出 | PNG/SVG/打印预览，权限过滤，安全 SVG、大图提示 |
 | E2E-13 | GEDCOM 双版本 | preview、导入/导出、loss report、未知字段/编码 |
-| E2E-14 | JSON/CSV 完整备份 | 单卷/分卷、media hash、全新实例无损恢复、旧 session 失效 |
+| E2E-14 | JSON/CSV 完整备份 | 单卷/分卷、media hash、本地空库无损恢复、旧 session 失效 |
 | E2E-15 | 并发/错误恢复 | 两 Admin 409，retry idempotent，stage stale、断线 checkpoint |
-| E2E-16 | Demo | 独立、虚构、临时编辑/重置、无真实 API |
+| E2E-16 | Production | HTTPS 双口令、刷新、退出、直接链接及只读权限 |
 | E2E-17 | 资源与性能 | 千人图、quota/429/503、取消、无虚假成功 |
 | E2E-18 | 部署/升级 | 从公开 repo 配置新实例、migrations、域名/路由、备份恢复、无 workflow |
 
@@ -1374,7 +1358,7 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 | SEC-03 | Origin/CSRF、IDOR、mass assignment | 拒绝修改，未泄露原始秘密 |
 | SEC-04 | malformed MIME、metadata、SVG/PDF、XSS | 拒绝不合规文件/内容，PDF 安全附件 |
 | SEC-05 | ZIP bomb/穿越、CSV formula/NULL | 有界拒绝、无执行、可逆安全编码 |
-| SEC-06 | Demo 绑定/URL 注入 | 无生产 API/Secrets/D1/R2 访问 |
+| SEC-06 | 非主分支、错误来源与匿名 API | 构建或访问被拒绝 |
 
 ### 20.5 PRD → TDD 追踪矩阵
 
@@ -1385,7 +1369,7 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 | FR-AUTH-001–006 | §5–7, §19 | E2E-01/02, INT-03, SEC-03 |
 | FR-PRIV-001–003 | §6.3, §8–15, §19 | E2E-02/07/09/10/12, SEC-02 |
 | FR-SET-001–003 | §4, §7, §17–18 | E2E-03/17/18 |
-| FR-DEMO-001–003 | §2, §17 | E2E-16, SEC-06 |
+| FR-PROD-001–003 | §2, §17 | E2E-16, SEC-06 |
 | FR-PER-001–006 | §4, §5, §7–8 | E2E-04/11/15, INT-01 |
 | FR-REL-001–005 | §4–5, §8–9, §16 | E2E-05/07/15, INT-02/08 |
 | FR-SRCH-001–002 | §6.3, §8.4, §10 | E2E-04/06, SEC-02 |
@@ -1412,63 +1396,19 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 
 ## 21. 部署、迁移及维护
 
-### 21.1 Wrangler 配置示例
+### 21.1 唯一生产配置
 
-以下为使用 Wrangler JSONC + root Vite 构建的拟定模板。实际官方 Cloudflare Vite plugin 与 Wrangler 集成形式、生成 build config 路径在 Phase 1 确认；禁止同时部署两套冲突配置。[T1] 将资源 ID、域名配置外置，部署者填写；示例不可直接用于生产。
+构建输入与配置路径详见 [Workers Builds 设置](cloudflare-setup.zh-CN.md)。根目录 wrangler.jsonc 保留本机占位绑定供开发。构建脚本从八个非秘密构建变量生成 dist/familyroots/target.json。该配置指向编译后的 index.js、../client 与 ../../migrations，要求四个运行时 Secret，固定 APP_ENV 为 production。构建预检与部署共用此配置，部署前复查构建编号、提交、产物摘要和迁移清单。
 
-```jsonc
-{
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "familyroots-production",
-  "main": "./apps/worker/src/index.ts",
-  "compatibility_date": "2026-12-14",
-  "workers_dev": false,
-  "preview_urls": false,
-  "assets": {
-    "directory": "./apps/web/dist",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api", "/api/*"]
-  },
-  "d1_databases": [{
-    "binding": "DB",
-    "database_name": "<YOUR_D1_NAME>",
-    "database_id": "<YOUR_D1_UUID>",
-    "migrations_dir": "migrations"
-  }],
-  "r2_buckets": [{"binding":"MEDIA","bucket_name":"<YOUR_PRIVATE_BUCKET>"}],
-  "ratelimits": [{
-    "name":"AUTH_RATE_LIMIT",
-    "namespace_id":"<YOUR_UNIQUE_NUMERIC_NAMESPACE_ID>",
-    "simple":{"limit":5,"period":60}
-  }],
-  "vars": {
-    "APP_ENV":"production",
-    "INSTANCE_ID":"<YOUR_RANDOM_INSTANCE_UUID>",
-    "AUTH_VERSION":"1",
-    "ALLOWED_ORIGIN":"https://<YOUR_DOMAIN>",
-    "MAX_MEDIA_BYTES":"5000000000",
-    "MAX_DB_EST_BYTES":"450000000"
-  },
-  "routes": [{"pattern":"<YOUR_DOMAIN>","custom_domain":true}]
-}
-```
+### 21.2 部署步骤
 
-作者部署时填写 `<YOUR_DOMAIN>` 为 `familyroots.example.invalid`；不是通用源码默认值。`ratelimits` namespace 在同账户内唯一/有意共享；实际 Wrangler schema 以锁定版本验证。若使用 Cloudflare Vite plugin 自动设置 assets.directory/main，请以插件生成配置为权威，不重复指向错误产物。Demo 配置独立，不包含 d1_databases、r2_buckets、Secrets；静态 assets 也需安全头。`compatibility_date` 是拟定基线日期，升级必须回归，不自动滚动。
-
-### 21.2 部署步骤（执行前确认）
-
-1. Fork/clone public repo，选 release tag/production branch，安装锁定 Node/pnpm，`pnpm install --frozen-lockfile`。不修改业务源码。
-2. 创建独立 D1 和 R2 Standard bucket，确认 R2 订阅与预算、关闭公开访问；local/test/prod 分开；Demo 无生产资源。填写 gitignored 部署配置或由部署者自己的安全配置机制提供 bindings。Cloudflare Builds 的 checkout 必须能取得生成配置的非秘密参数（例如部署者自己的 fork 配置或受控 build env 模板）；不假定本地 gitignored 文件自动存在于云构建。
-3. 用本地 `pnpm secret:generate` 生成两种高熵 Passcode 及 verifier、CSRF/RATE secrets；通过 Dashboard 或 Wrangler secret put 设置，凭证不写 shell history、repo 或 build 日志。更新 `AUTH_VERSION`。例如 `pnpm exec wrangler secret put VIEWER_PASSCODE_VERIFIER --config <deployment-config>`（交互输入）；其他 Secret 同理。实际 CLI 名称/参数以锁定版本文档校验。
-4. 本地执行迁移和 `pnpm verify`；在独立测试 D1/R2 部署真实 Free 测试，执行安全/性能/兼容/恢复验收。首次生产迁移显式选择 DB binding/名称和 config：`pnpm exec wrangler d1 migrations apply DB --local --config <local-config>` 与 `... --remote --config <production-config>` 必须区分，生产命令人工确认目标 ID 和备份状态；命令是模板，不能直接复制占位符运行。
-5. Cloudflare Workers Builds 连接 GitHub repo，设定 production branch，build `pnpm install --frozen-lockfile && pnpm build`（实际平台安装步骤可复用），deploy 运行经验证的 Wrangler/Vite deploy wrapper；不添加 `.github/workflows` 或 GitHub Actions。构建仅编译静态/Worker，不读取家谱数据，不自动执行生产破坏性 migrations。预览关闭或仅测试资源；Cloudflare Builds 环境的非秘密配置及 Secrets 作用域分别验证。
-6. 添加自定义域名（私人目标 familyroots.example.invalid），完成 DNS/HTTPS；验证 `ALLOWED_ORIGIN`、Cookie、API direct navigation、static shell、workers.dev/preview 关闭、CSP/no-store。实际域名绑定、证书及 DNS 由部署者操作，本文不声称已生效。
-7. Admin 初始化、Viewer smoke；单独部署 Demo 并验证无真实数据绑定。完成备份恢复演练、UAT 后发布 GA。
+1. 在控制台配置一个 Worker、D1、R2、独立的数字限流命名空间和运行时 Secrets。以离线生成器生成口令，登录明文不写入云端变量。
+2. 连接 GitHub main。使用 `pnpm build:cloudflare` 构建和 `pnpm deploy:cloudflare` 发布。任何预检或迁移失败都停止后续步骤。
+3. 由部署者绑定 HTTPS 域名，生产站点先检查匿名访问，再用两个角色验收。恢复与故障注入测试使用本机临时存储。负责人签收后才创建发布标签。
 
 ### 21.3 Migration 与升级
 
-版本化 SQL `0001_core.sql`、`0002_content.sql`、`0003_exchange.sql` 等按实现顺序追加，不重写已应用 migration。空库初始化和旧版本升级均测试；每次 migration 检查 FK、unique、active state、数据格式版本、索引及预期 row counts，禁止生产直接运行本地 seed/reset。大变更采用 expand→migrate→contract（先增加兼容字段/索引，再分批回填，最后经发布验证移除旧结构），Worker 新旧版本需兼容部署窗口；不可逆步骤必须在手动完整备份与测试恢复后执行。
+版本化 SQL `0001_core.sql`、`0002_family.sql`、`0003_graph.sql`、`0004_memories.sql`、`0005_transfer.sql` 等按实现顺序追加，不重写已应用 migration。空库初始化和旧版本升级均测试；每次 migration 检查 FK、unique、active state、数据格式版本、索引及预期 row counts，禁止生产直接运行本地 seed/reset。大变更采用 expand→migrate→contract（先增加兼容字段/索引，再分批回填，最后经发布验证移除旧结构），Worker 新旧版本需兼容部署窗口；不可逆步骤必须在手动完整备份与测试恢复后执行。
 
 回滚区分 Worker bundle 和 D1 schema：回滚代码不会自动回滚数据库；若 migration 不向后兼容，优先修复前滚或在新实例从完整备份恢复。D1 Time Travel 仅平台 DB 状态，不同时恢复 R2，因此不能直接认为家谱已恢复；必须核对媒体与 auth/session（恢复旧 D1 后强制轮换 AUTH_VERSION/CSRF secret、撤销会话），必要时使用应用备份。维护手册涵盖容量、Passcode 轮换、域名迁移、R2 清理、日志审查及事故处理。
 
@@ -1481,7 +1421,7 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 | 1 Foundations & Architecture | F1-01 workspace/build/配置；F1-02 D1 generation、核心 schema/guard；F1-03 auth/CSRF/ACL；F1-04 UI shell/i18n/theme；F1-05 技术验证：Free CPU、图谱、规则库、语音、ZIP/媒体；F1-06 test harness | ADR 锁定候选技术；核心事务/鉴权/隔离通过真实 Free 技术验证；无未解决架构阻断项 |
 | 2 Family Graph & Kinship | F2-01 people/partial dates/visibility；F2-02 relationships/DAG/审计基础；F2-03 graph DTO/search；F2-04 vertical/person-centred/list；F2-05 deterministic bilingual rules/golden fixtures；F2-06 overrides/路径 | 核心 P0 全部通过；称谓核心行+分支≥95%；一千人图性能初验及隐私差分 |
 | 3 Family Memories & Presentation | F3-01 R2 reservation/流/校验；F3-02 events/timeline/upcoming；F3-03 stories/safe markdown；F3-04 voice/export/print；F3-05 audit/trash/revert/purge 完整闭环 | 媒体与内容授权、真机交互、图导出、安全删除和恢复通过 |
-| 4 Portability & Deployment | F4-01 GEDCOM dual；F4-02 JSON/CSV schemas/codec/archive；F4-03 stage/seal/topology/commit；F4-04 demo build；F4-05 deployment/upgrade/backup docs/quota | 新实例完整恢复哈希一致；GEDCOM loss report；独立 Demo 和公开部署可复现 |
+| 4 Portability & Deployment | F4-01 GEDCOM dual；F4-02 JSON/CSV schemas/codec/archive；F4-03 stage/seal/topology/commit；F4-04 生产构建与双角色登录；F4-05 deployment/upgrade/backup docs/quota | 新实例完整恢复哈希一致；GEDCOM loss report；生产部署可复现 |
 | 5 Quality & GA Release | F5-01 全量 regression/coverage；F5-02 real Free performance；F5-03 browser/real device/a11y/security；F5-04 UAT/文化审核；F5-05 release/迁移/恢复演练 | 所有 P0/P1 通过 GA gate，负责人批准，tag v1.0.0 |
 
 不将安全/测试推迟至 Phase 5；Phase 1 验证应包含真实最小架构技术测试而非对外 POC 产品。Phase 2 起所有业务 mutation 带 audit，Phase 3 补齐历史及回收站 UI。Phase 4 的完整数据交换不得用单纯 GEDCOM 或 data-only export 替代。Phase 5 若有未通过的承诺需求，修复后再 GA，不降级发布。
@@ -1491,8 +1431,8 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 - [ ] PRD 所有 P0/P1 逐项完成并有可追溯测试证据；明确非目标仍排除（游戏、AI runtime、多账号、多租户、自动备份、GitHub workflows 等）。
 - [ ] lint/format/typecheck/build/unit/component/integration/E2E/security 全通过；全局行覆盖率≥85%，称谓引擎行/分支≥95%，至少 200 directed golden cases 全通过。
 - [ ] 1,000 人真实 Free 性能测试和资源预算通过；三引擎及真实 Safari/移动设备矩阵、WCAG 2.2 AA 目标验收、中英翻译和称谓文化审核完成。
-- [ ] 无未处置高危/严重安全及数据完整性问题；生产/Demo 隔离、auth rotation、私密字段派生、媒体和导出验证。
-- [ ] JSON/CSV 完整备份（含可恢复媒体、日志及回收站）在全新实例往返；GEDCOM 5.5.1/7.0 核心交换；回滚/故障恢复演练。
+- [ ] 无未处置高危/严重安全及数据完整性问题；生产登录控制、auth rotation、私密字段派生、媒体和导出验证。
+- [ ] JSON/CSV 完整备份（含可恢复媒体、日志及回收站）在本地空库往返；GEDCOM 5.5.1/7.0 核心交换；回滚/故障恢复演练。
 - [ ] 公开 repo 无私人数据、Secrets、真实资源配置或 GitHub Actions/Workflows；MIT 及第三方许可、中文/英文 README、部署/维护文档完成。
 - [ ] 产品负责人 UAT 确认，tag/release `v1.0.0`、CHANGELOG、Release Notes、已知限制与迁移指引。
 
@@ -1512,7 +1452,7 @@ SECURITY.md 提供负责任披露方式（联系方式由 repo owner 配置，�
 | ADR-006 | Local graph + relationship.js adapter/English own rules | 拟定；许可、文化准确性、未知性别/复杂关系验证 |
 | ADR-007 | R2 immutable object + reservation + media ACL | 拟定；大文件 hash/metadata、CPU、补偿验证 |
 | ADR-008 | JSON/CSV typed codec + ZIP/分卷、GEDCOM lossy | 拟定；全浏览器完整往返、容量与安全验证 |
-| ADR-009 | Separate static Demo build + in-memory edits | 拟定；配置、网络、产物隔离验收 |
+| ADR-009 | 单一生产 Worker 与双角色口令 | 已采用，见[部署决策](adr/004-production.md) |
 | ADR-010 | pnpm workspace + 本地 verify，无 GitHub workflow | 用户已确认；锁定工具版本 |
 | ADR-011 | Web Speech local-only | PRD 隐私默认；真实设备可用性/降级测试 |
 | ADR-012 | 本地可验证农历春节表与拼音词典 | 候选；授权来源、范围与边界测试 |

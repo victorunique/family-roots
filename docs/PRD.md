@@ -60,10 +60,10 @@
 | 易用 | 新部署实例无需改业务代码即可初始化；管理员可通过引导新增首位人物并建立父母/子女/伴侣关系；5 名试用者（包含儿童及成年人，在监护人许可下）中至少 4 名无需协助完成指定浏览和称谓查询任务 |
 | 称谓准确 | 已定义的标准及复杂关系 golden fixtures 全部通过；信息不足时无错误确定性结论；双向结果分别计算 |
 | 双语与可访问性 | 所有正式界面字符串完成 zh-CN 与 en-GB 翻译；以 WCAG 2.2 AA 为验收目标；手工覆盖关键键盘及屏幕阅读器路径 |
-| 数据安全 | 未认证、Viewer 越权、Demo 跨环境访问和私密字段泄漏用例全部通过；无已知未处置的高危、严重安全问题 |
-| 数据所有权 | JSON/CSV 完整备份包含媒体的可恢复包；在全新实例进行往返恢复测试，核心实体、关系、文件哈希及隐私标记一致 |
+| 数据安全 | 未认证、Viewer 越权、站点来源不符和私密字段泄漏用例全部通过；无已知未处置的高危、严重安全问题 |
+| 数据所有权 | JSON/CSV 完整备份包含媒体的可恢复包；在本地临时空库进行往返恢复测试，核心实体、关系、文件哈希及隐私标记一致 |
 | 性能 | 1,000 人家谱通过第 18 章定义的性能矩阵；不设置固定家谱人数或代数上限 |
-| 部署 | 独立 Cloudflare 测试实例从公开仓库按 README 完成部署；Workers Free 环境关键流程实测通过；无需 GitHub Actions |
+| 部署 | Cloudflare 生产实例从公开仓库按 README 完成部署；Workers Free 环境关键流程实测通过；无需 GitHub Actions |
 
 ## 3. 市场与竞品调研
 
@@ -84,7 +84,6 @@
 | 部署者（Cloudflare/GitHub 管理者） | 创建实例、配置 Secrets、维护域名和备份、升级 | 为自己的家庭部署；轮换 Passcode；灾难恢复 |
 | Admin（管理者） | 通过 Admin Passcode 使用管理功能 | 录入祖辈、修正关系、上传照片、审核导入、恢复误删 |
 | Viewer（家庭浏览者） | 通过 Viewer Passcode 浏览允许公开给本家庭的内容 | 儿童探索家谱、查询称谓、祖辈阅读家庭故事 |
-| Demo Visitor（演示访客） | 浏览并体验完全虚构的家谱 | 其他家庭在部署前评估交互与功能 |
 | 未认证访客 | 仅登录页和非敏感产品信息 | 打开私人站点，输入 Passcode |
 
 部署者不是额外的 App 账号角色；Admin 和 Viewer 均没有个人账号。共享 Passcode 只能证明持有某个权限级别的凭证，不能确认真实身份、年龄或家庭成员本人。选定中心人物也不改变权限或代表身份认证。
@@ -95,14 +94,14 @@
 2. Viewer 登录 → 切换语言 → 选择自己作为中心 → 查看近亲 → 选择另一人 → 阅读中文、拼音、英文和关系路径 → 朗读称谓。
 3. Admin 打开人物 → 添加关系或修改字段 → 预览图谱变化 → 保存 → 查看操作日志 → 必要时撤销或回收站恢复。
 4. Admin 导出完整备份 → 安全保存到本地 → 新实例导入 → 校验数量、关系、媒体及隐私标记。
-5. Demo 访客打开独立部署 → 直接体验虚构家谱 → 临时编辑（仅本地，关闭/重置后清除） → 查看部署指南。
+5. 家人打开任意站内链接 → 输入 User 口令 → 仅浏览授权内容 → 注销后重新访问需要登录。
 
 ## 5. GA 范围与功能地图
 
 | 模块 | P0 / P1 | 需求编号 |
 | --- | --- | --- |
 | 身份认证、角色与私密字段 | P0 | FR-AUTH-001–006, FR-PRIV-001–003 |
-| 初始化、实例配置、Demo | P0 / P1 | FR-SET-001–003, FR-DEMO-001–003 |
+| 初始化、实例配置、生产部署 | P0 / P1 | FR-SET-001–003, FR-PROD-001–003 |
 | 人物档案、亲属关系、搜索 | P0 | FR-PER-001–006, FR-REL-001–005, FR-SRCH-001–002 |
 | 交互式家谱、中心人物及移动列表 | P0 | FR-TREE-001–006 |
 | 家谱 PNG、SVG、打印 | P1 | FR-TREE-007 |
@@ -129,23 +128,22 @@
 | 家庭故事 | `/stories`、`/stories/:id` | Viewer/Admin | 故事列表、文章、关联人物和图片 |
 | 家庭事件 | `/events` | Viewer/Admin | Upcoming Events、日期、类型、关联人物；编辑入口仅 Admin |
 | 管理中心 | `/admin/*` | Admin | 人物/关系编辑、媒体、字段隐私、自定义称谓、数据导入导出、日志、回收站、设置 |
-| Demo | 独立域名或独立 Worker | Public | 虚构示例、显著 Demo 标签、重置、部署文档链接 |
 
 全局导航：家谱 / 人物 / 称谓 / 故事 / 事件，桌面采用顶部或侧边导航，手机采用少量底部入口与 More 菜单。登录页不显示真实家庭名称、头像或实例数据。私人内容加载前不闪现旧会话数据。所有页面必须提供 Loading、Empty、Error、No permission、Not found、Offline（仅提示、非离线缓存）状态。Viewer 看不到编辑操作和后台导航，同时服务端仍执行授权。未经认证的直接链接登录后仅允许返回本站安全相对路径。
 
-## 7. 认证、授权、隐私与 Demo
+## 7. 认证、授权与隐私
 
 ### 7.1 权限矩阵
 
-| 操作 | 未认证 | Viewer | Admin | Demo |
-| --- | --- | --- | --- | --- |
-| 私人站点读取家谱与非私密字段 | 否 | 是 | 是 | 否 |
-| 查看 Private Fields / 私密媒体、事件和故事 | 否 | 否 | 是 | 否 |
-| 查看双语称谓、切换视角和主题 | 否 | 是（授权数据） | 是 | 虚构数据 |
-| 导出当前可见家谱图片/打印 | 否 | 是（过滤） | 是 | 虚构数据 |
-| 编辑人物、关系、事件、故事及媒体 | 否 | 否 | 是 | 本地虚构副本 |
-| 批量导入、完整备份、日志、恢复、实例设置 | 否 | 否 | 是 | 仅虚构体验，不接真实 API |
-| 修改认证凭证/Secrets | 否 | 否 | 否（需平台权限） | 否 |
+| 操作 | 未认证 | Viewer | Admin |
+| --- | --- | --- | --- |
+| 私人站点读取家谱与非私密字段 | 否 | 是 | 是 |
+| 查看 Private Fields / 私密媒体、事件和故事 | 否 | 否 | 是 |
+| 查看双语称谓、切换视角和主题 | 否 | 是（授权数据） | 是 |
+| 导出当前可见家谱图片/打印 | 否 | 是（过滤） | 是 |
+| 编辑人物、关系、事件、故事及媒体 | 否 | 否 | 是 |
+| 批量导入、完整备份、日志、恢复、实例设置 | 否 | 否 | 是 |
+| 修改认证凭证/Secrets | 否 | 否 | 否（需平台权限） |
 
 ### 7.2 身份认证需求
 
@@ -170,13 +168,13 @@
 
 注：为了使人物基本图谱可用，姓名（或未知人物占位符）、最少关系连接属于基本可见字段；头像是否可见由 Admin 管理。若年龄/出生年份由私密日期推导，默认不显示，或通过独立明确授权的年份字段策略展示；禁止用年龄、生日提醒、生肖、搜索排序、称谓长幼分支反向泄漏私密生日。删除后的照片须考虑关联对象与历史保留期。产品不承诺特定法律合规认证；部署者应尊重在世亲属及儿童的隐私、征求适当同意、限制共享凭证传播。对部署者的数据所在地、Cloudflare 处理条款与适用法律应提供说明，不默认保证爱尔兰或 EU 数据驻留。
 
-### 7.4 Demo 与实例配置
+### 7.4 单一生产实例与配置
 
 | ID | 优先级 | 规格及验收 |
 | --- | --- | --- |
-| FR-DEMO-001 | P0 | 独立 Demo Worker/域名，仅虚构 fixtures；无生产 D1/R2 绑定、生产 Secrets 或跨域生产 API；网络和配置测试确认隔离 |
-| FR-DEMO-002 | P1 | 无需登录的 Demo 浏览与临时模拟编辑；所有写入仅在当前浏览器内存中的虚构数据副本，不落共享数据库；刷新/重置恢复；不允许导入真实私人文件，上传模拟采用内置示例 |
-| FR-DEMO-003 | P1 | 展示醒目标识、说明虚构数据、重置及部署入口；演示导出仅虚构资料；禁止通过改变模式参数访问生产资源 |
+| FR-PROD-001 | P0 | 每个家庭只部署一个 production Worker、一个 D1 数据库和一个私有 R2 桶。只允许 main 通过 Workers Builds 发布，关闭额外预览入口 |
+| FR-PROD-002 | P0 | Admin 与 User 共用单一 Passcode 表单，服务端识别角色。User 对应内部 Viewer 角色，只有查看已授权内容的权限 |
+| FR-PROD-003 | P0 | 未认证时仅提供登录界面、静态资源和非敏感健康检查。直达链接、URL 参数和浏览器偏好均不能绕过认证或切换权限 |
 | FR-SET-001 | P0 | 每实例一个家谱；首次 Admin 登录引导配置家庭名称（中/英文可选）、简介、家庭时区、默认中心人物（可为空）、可选 Logo；以空库初始化，不包含作者个人资料 |
 | FR-SET-002 | P1 | Admin 修改非秘密实例配置、默认显示、隐私默认和存储预算（安全上限可由部署者约束）；Viewer 仅可修改本设备偏好 |
 | FR-SET-003 | P1 | 维护页面显示应用版本、数据格式版本、存储使用估计、备份提示；错误或未初始化时给出不泄密的引导 |
@@ -433,11 +431,9 @@ flowchart TD
   A --> D[(Private D1)]
   A --> R[(Private R2 Standard)]
   S[Cloudflare Secrets] --> A
-  G --> DM[Independent Demo Worker + fictional fixtures]
-  V[Demo Visitor] --> DM
 ```
 
-生产环境是前端 SPA + 同源 Worker API，非纯静态网页，也无需自建常驻服务器。所有私人读写经过 Worker，D1/R2 binding 仅服务端可用。Demo 与生产不共享数据面。前端静态 JS/CSS 可以公开，但不得包含真实家谱；`/api/*` 及媒体路由必须先进入 Worker 认证，不允许 SPA fallback 返回伪成功或绕过权限。错误路由返回正确 HTTP 状态；SPA history fallback 只用于前端页面。建议使用 Vite 官方 Cloudflare 集成或经验证的等价构建方式。
+生产环境是前端 SPA + 同源 Worker API，非纯静态网页，也无需自建常驻服务器。所有私人读写经过 Worker，D1/R2 binding 仅服务端可用。前端静态 JS/CSS 可以公开，但不得包含真实家谱；`/api/*` 及媒体路由必须先进入 Worker 认证，不允许 SPA fallback 返回伪成功或绕过权限。错误路由返回正确 HTTP 状态；SPA history fallback 只用于前端页面。建议使用 Vite 官方 Cloudflare 集成或经验证的等价构建方式。
 
 | 层 | 技术与约束 |
 | --- | --- |
@@ -537,7 +533,7 @@ API 不强制服务端执行称谓计算，客户端共享规则可读取授权�
 | NFR-PERF-003 | 交互 | 本地已有图数据时，人物搜索 p95 ≤300 ms，普通称谓查询 p95 ≤500 ms；预算内复杂查询 ≤2 秒或呈现可取消进度；图谱拖动/缩放目标 30 fps 以上，不持续阻塞主线程 |
 | NFR-PERF-004 | API | 常规读写 p95 ≤800 ms（测试客户端至 Worker 往返；不含媒体传输/批量导入）；每次动态 Worker 处理须满足 Free CPU 上限；压测确认 5 个并发家庭浏览者及 2 名 Admin 的正常使用 |
 | NFR-PERF-005 | 大批量 | 千人结构化备份可往返；含媒体包分段/流式处理，移动端资源不足可明确提示使用桌面；任务可恢复/重试，不因浏览器刷新损坏生产数据 |
-| NFR-SEC-001 | 访问 | HTTPS、服务端认证/ACL、CSRF、限流、私密文件隔离、生产与 Demo 隔离，无真实数据进入静态 bundle/公开仓库/遥测 |
+| NFR-SEC-001 | 访问 | HTTPS、服务端认证/ACL、CSRF、限流、私密文件隔离、生产与本机测试隔离，无真实数据进入静态 bundle/公开仓库/遥测 |
 | NFR-SEC-002 | 输入与输出 | CSP（同源脚本/连接，按需限制 blob 等）、HSTS、Referrer-Policy、X-Content-Type-Options、frame-ancestors 防嵌入；XSS/SQLi/ZIP/CSV 注入、越权和资源滥用测试通过 |
 | NFR-DATA-001 | 完整性 | 禁止不合法关系、孤儿引用和静默丢失；事务/批次审计、幂等、乐观并发控制、媒体补偿；恢复演练通过 |
 | NFR-REL-001 | 可靠性 | 服务降级时保留现有资料；写入/导入失败显示明确状态，网络重连可重试；不显示虚假保存成功；免费计划无自定义可用性 SLA 承诺 |
@@ -573,15 +569,11 @@ API 不强制服务端执行称谓计算，客户端共享规则可读取授权�
 
 ### 19.3 配置及部署流程
 
-1. 将 public repo fork 或 clone 到部署者自己的 GitHub 仓库；无需修改业务源码，锁定已发布 tag 或主分支。
-2. 在 Cloudflare 创建独立 D1、R2 Standard 私有 bucket；确认 R2 订阅与预算；为开发/测试/生产使用不同 binding 和对象。
-3. 按 `wrangler.example.jsonc` 或等价模板配置 Worker name、compatibility date、assets、DB/MEDIA bindings、资源 ID、环境变量和 custom domain；资源 ID 由部署者自行填写，作者生产 ID 不提交公开仓库。
-4. 通过 Dashboard 或官方 CLI 设置 `VIEWER_PASSCODE_VERIFIER`、`ADMIN_PASSCODE_VERIFIER`、`SESSION_SECRET`（如采用签名）、`AUTH_VERSION` 等，具体命名以实现为准。生成随机凭证的本地工具不打印至构建日志；Secrets 不使用 `VITE_*`，不写入 `.env.example` 实际值。
-5. 在本地执行 `pnpm install --frozen-lockfile`、数据库迁移和完整验证脚本；首次部署在目标 D1 执行版本化 migrations（明确 `--local`/`--remote` 环境，真实库需人工确认）。
-6. 使用 Cloudflare Workers Builds 连接 GitHub repo，配置生产分支、构建/部署命令；也提供官方 CLI 手动部署说明。不建立 GitHub Actions 或 `.github/workflows` 文件。Cloudflare Builds 可以执行 Lint/Typecheck/Build 作为可选部署门槛，完整 E2E 在本地/独立测试实例运行。
-7. 添加自定义域名 `familyroots.example.invalid`（其他自主部署者使用自己的域名），确认 HTTPS、DNS、同源 API 路由；关闭或同等保护额外的 `workers.dev` 和 preview 入口。未配置 Secrets 时 fail closed。
-8. Admin 登录初始化实例；以 Viewer 验证访问范围；使用独立 Demo Worker 的独立配置及虚构数据；发布前运行安全、备份恢复与真实设备验收。
-9. 升级：下载手动完整备份 → 在测试库试跑兼容迁移 → 验证 → 对生产执行明确 migrations → 部署新版 → smoke test。前后端兼容及 DB 迁移不可逆风险需记录；仅回滚 Worker bundle 不会回滚 D1 schema，需提供恢复路径。
+1. 在一个账户准备一个 Worker、一个 D1 数据库、一个私有 R2 桶和一个 HTTPS 域名。使用[生产部署指南](cloudflare-setup.zh-CN.md)。
+2. 管理员和家人登录口令分别生成。只在 Worker 的运行时 Secrets 中设置验证器、CSRF 和限流密钥。
+3. Workers Builds 连接 GitHub main，指定 `FR_ENV=production`，执行 `pnpm build:cloudflare` 和 `pnpm deploy:cloudflare`。不建立 GitHub Actions。关闭非主分支构建、预览及 workers.dev。
+4. 只自动应用已审核且向后兼容的 SQL 迁移。升级前备份，使用本地临时数据验证恢复和回滚，不在生产重置数据库。
+5. 部署者绑定域名后，在同一站点分别使用两个角色进行手工验收。
 
 ## 20. 工程化、开源与项目结构
 
@@ -598,7 +590,7 @@ familyroots/
 │   ├── exchange/            # JSON/CSV/GEDCOM schema、导入导出
 │   └── i18n/                # zh-CN、en-GB 资源
 ├── migrations/              # 版本化 D1 SQL
-├── fixtures/                # 完全虚构的 Demo / 1,000 人性能 fixtures
+├── fixtures/                # 完全虚构的集成测试 / 1,000 人性能 fixtures
 ├── tests/
 │   ├── integration/
 │   ├── e2e/
@@ -627,7 +619,7 @@ familyroots/
 
 建议命令契约（实现后写入 package.json）：`pnpm dev`、`pnpm build`、`pnpm lint`、`pnpm format:check`、`pnpm typecheck`、`pnpm test:unit`、`pnpm test:component`、`pnpm test:integration`、`pnpm test:e2e`、`pnpm test:coverage`、`pnpm verify`（聚合质量门槛）、`pnpm db:migrate:local`、`pnpm deploy`（生产操作须显式选择环境）。不声称当前已有上述命令或代码实现。
 
-开源治理：MIT Licence，第三方依赖保留原许可及 notices；审查所有规则数据、拼音词典、插画和字体的再分发许可；提交 pnpm lockfile，定期手动审查依赖漏洞；README 中英文提供 Demo、快速开始、架构、部署、配置、升级与备份；SECURITY.md 提供负责任漏洞报告方式。公开 Issue/PR 中禁止提交真实家谱、密码、照片、导入文件或 Cloudflare 日志。Gitignore 覆盖 `.dev.vars`、`.env*`（保留 example）、本地 DB、`.wrangler`、导入导出 ZIP、真实媒体、测试 traces/screenshots 等；提交前执行 secret scan。若误提交真实数据，应立即轮换凭证、清理 Git 历史并评估公开副本仍存在的风险。测试数据均虚构，真实站点测试只使用专门创建的虚构记录或部署者自行控制的测试实例。
+开源治理：MIT Licence，第三方依赖保留原许可及 notices；审查所有规则数据、拼音词典、插画和字体的再分发许可；提交 pnpm lockfile，定期手动审查依赖漏洞；README 中英文提供快速开始、架构、部署、配置、升级与备份；SECURITY.md 提供负责任漏洞报告方式。公开 Issue/PR 中禁止提交真实家谱、密码、照片、导入文件或 Cloudflare 日志。Gitignore 覆盖 `.dev.vars`、`.env*`（保留 example）、本地 DB、`.wrangler`、导入导出 ZIP、真实媒体、测试 traces/screenshots 等；提交前执行 secret scan。若误提交真实数据，应立即轮换凭证、清理 Git 历史并评估公开副本仍存在的风险。测试数据均虚构，真实站点测试只使用专门创建的虚构记录或部署者自行控制的测试实例。
 
 ## 21. 测试策略、兼容性矩阵与 GA 验收
 
@@ -638,10 +630,10 @@ familyroots/
 | Unit | Vitest | 全局行覆盖率 ≥85%；覆盖日期、schema、权限投影、业务规则、导入校验及错误路径 |
 | Kinship Unit | Vitest + golden fixtures + 属性测试（候选） | 核心称谓逻辑行与分支覆盖率均 ≥95%；黄金用例全部通过；随机图验证无循环死锁、路径有效性、反向与代数语义 |
 | Component | React Testing Library | 登录、A/B 选择、搜索、隐私渲染、主题、国际化、表单、状态、键盘焦点 |
-| Integration | Vitest + Cloudflare 官方 Workers 测试集成/测试服务 | 每个核心 API 正常、无权限、无效参数、冲突、数据一致性；D1 migrations、R2 流/权限、回收站、导入恢复；本地 workerd 与独立 Cloudflare 测试实例各有覆盖 |
+| Integration | Vitest + Cloudflare 官方 Workers 测试集成/测试服务 | 每个核心 API 正常、无权限、无效参数、冲突、数据一致性；D1 migrations、R2 流/权限、回收站、导入恢复；本地 workerd 与Cloudflare 生产实例各有覆盖 |
 | E2E | Playwright | 所有核心用户旅程；Chromium、Firefox、WebKit；真实浏览器和触屏交互；使用独立虚构 DB/R2 |
 | Accessibility | axe-core + 手工 | WCAG 2.2 AA 目标；自动化不能替代读屏和键盘人工验收 |
-| Security | 自动化负例、手工威胁建模、依赖检查 | 认证暴力破解、IDOR、XSS、CSRF、SQLi、CSV/ZIP、Demo 跨环境、导出和媒体访问；无未解决高危/严重缺陷 |
+| Security | 自动化负例、手工威胁建模、依赖检查 | 认证暴力破解、IDOR、XSS、CSRF、SQLi、CSV/ZIP、跨来源访问、导出和媒体访问；无未解决高危/严重缺陷 |
 | Performance | Playwright/浏览器性能记录、Worker Dashboard、测试 fixtures | 第 18 章指标；1,000 人数据、复杂图、导入导出、真实 Free CPU 测试 |
 | UAT | 产品负责人及家庭试用者 | 真实 Safari/移动设备、儿童探索、亲属称谓文化准确性、部署指南和数据恢复；不得公开试用者数据 |
 
@@ -653,7 +645,7 @@ familyroots/
 | --- | --- | --- |
 | E2E-01 | AUTH-001–004 | 正确/错误 Passcode、Viewer/Admin、Remember me、过期、退出、直接访问链接、Secrets 轮换 |
 | E2E-02 | AUTH-005–006, PRIV | 限流、无认证请求、Viewer 直调写 API、猜媒体 ID、CSRF、私密搜索/年龄/生日/称谓无泄漏 |
-| E2E-03 | SET, DEMO | 全新实例初始化；独立 Demo 无真实数据和生产 API；本地虚构编辑重置 |
+| E2E-03 | SET, PROD | 空库初始化、管理员和只读家人口令登录、未登录拒绝和注销 |
 | E2E-04 | PER, REL | 新增三代家庭、添加现有人物、编辑、删除/恢复、未知人物、同名人物、阻止祖先循环 |
 | E2E-05 | REL | 收养、继亲、半血缘、离婚/再婚、同性伴侣、多路径以及并发编辑冲突 |
 | E2E-06 | TREE, SRCH | 垂直图、人物中心、移动列表、切换中心及设备记忆、搜索定位、触控/键盘缩放、折叠 |
@@ -668,7 +660,7 @@ familyroots/
 | E2E-15 | UX, COMP | 双语切换、Light/Dark/System、不同设备、刷新及焦点、错误/空/加载状态 |
 | E2E-16 | NFR-PERF | 千人家谱、不同分支、交互、普通/复杂称谓、导出及批量操作；记录性能基线 |
 | E2E-17 | NFR-COST | R2 预算阈值、D1 资源异常、限流与错误恢复（模拟和小规模真实 Free 验证，不故意产生费用） |
-| E2E-18 | Deploy | 按公开 README 从新环境部署、迁移、设置 Passcode、验证 Demo 隔离和回滚流程 |
+| E2E-18 | Deploy | 按公开 README 从新环境部署、迁移、设置 Passcode、验证未登录拒绝和回滚流程 |
 
 ### 21.3 浏览器与设备矩阵
 
@@ -689,7 +681,7 @@ Playwright WebKit 不等于真实 Safari；设备模拟不等于真实硬件。�
 | 1 — Foundations & Architecture | 仓库、技术栈、Cloudflare bindings、数据模型、迁移、虚构 fixtures、UI design system、i18n、主题、认证与权限；技术验证图谱库、规则库、语音、Free CPU、CSV/ZIP | ADR 确认，核心架构和安全模型通过集成测试；确定性能/容量基线，不对外宣称正式可用 |
 | 2 — Family Graph & Kinship | 人物、复杂关系、搜索、垂直/人物中心/移动列表、中心选择、双向称谓、路径、拼音、家庭自定义、隐私投影 | 所有 P0 家谱功能通过单元及 E2E；golden fixtures 核心覆盖达标；不同角色无泄漏 |
 | 3 — Family Memories & Presentation | 头像/照片/PDF、故事、Markdown、时间轴、近期事件、Web Speech、PNG/SVG/打印、审计及回收站完整闭环（审计基础从 Phase 1/2 即启用） | 所有内容模块、安全媒体、真实设备交互、导出和恢复用例通过 |
-| 4 — Portability & Deployment | GEDCOM 双版本、完整 JSON/CSV、媒体包、批量导入、手动备份恢复、Demo 独立部署、开源文档及成本保护 | 新实例无损恢复及 GEDCOM 核心交换验证；公开部署指南可复现；Demo 隔离审查 |
+| 4 — Portability & Deployment | GEDCOM 双版本、完整 JSON/CSV、媒体包、批量导入、手动备份恢复、单一生产部署、开源文档及成本保护 | 本地空库无损恢复及 GEDCOM 核心交换验证；公开部署指南可复现；生产访问控制审查 |
 | 5 — Quality & GA Release | 全量回归、浏览器矩阵、性能、安全、可访问性、文化称谓审查、UAT、发布说明、迁移及恢复演练 | 所有 P0/P1 需求通过最终 GA gate，负责人批准；发布 `v1.0.0` tag 与 release |
 
 每个 Phase 都需要代码审查、测试、文档更新和验收记录，不把测试全部推迟至 Phase 5。可在内部使用 feature flags 或预发布分支，但最终 GA 默认提供已承诺功能；不发布名为 MVP/POC 的产品交付。开发时间与人力尚未确认，因此不虚构工期、Sprint 数或完成日期；实施任务可根据 ADR 和容量验证再估算。
@@ -702,7 +694,7 @@ Playwright WebKit 不等于真实 Safari；设备模拟不等于真实硬件。�
 | 家族不是严格树 | 高 | 类型图、亲子循环校验、多个有效路径及合法重复布局；Phase 1 验证复杂图 |
 | 两个共享凭证传播 | 高 | 高熵 Passcode、双角色、轮换撤销、限流、私密字段、无个人身份假设 |
 | 隐私由推导数据泄漏 | 高 | 统一服务端投影，测试年龄、生肖、称谓、搜索、事件、导出、媒体 metadata |
-| Demo 或 preview 绑定误指生产 | 高 | 独立 Worker 和配置、无真实 binding/Secrets、部署前负例验证 |
+| 非预期访问入口 | 高 | 禁用预览、限制 HTTPS 来源，业务 API 一律验证会话 |
 | Workers Free CPU / D1 单库 500 MB | 高 | 客户端算法、分页、短批次、索引、限量和清理；真实 Free 实测；不隐式升级付费 |
 | R2 费用或账户其他用量 | 中高 | Standard、压缩、配额、预留、监控及告警；明确非绝对零费用 |
 | 大备份/导入跨 D1-R2 不原子 | 高 | staging revision、幂等任务、补偿、校验、版本切换及灾难恢复演练 |
@@ -720,13 +712,13 @@ GA 发布必须同时满足：
 1. 第 5 章列出的所有 P0 与 P1 功能完整交付，每项 FR/NFR 具可追溯验收记录；不存在用后续版本代替已确认 GA 功能的情况。
 2. Lint、Format Check、Typecheck、Build、Unit、Component、Integration、E2E 全部通过；全局行覆盖率 ≥85%，称谓引擎行/分支覆盖率 ≥95%；无隐藏未执行的核心用例。
 3. 1,000 人真实 Free 同级环境性能验收通过；三种浏览器引擎、响应式矩阵、真实 Safari/移动设备验收完成，记录实际测试版本及结果。
-4. 认证、权限、Demo 隔离、文件保护、隐私投影、外部输入及依赖安全检查通过，无未解决严重/高危安全或数据完整性缺陷；其他缺陷需记录严重度、影响和负责人接受情况，不得影响承诺功能。
+4. 认证、权限、生产登录控制、文件保护、隐私投影、外部输入及依赖安全检查通过，无未解决严重/高危安全或数据完整性缺陷；其他缺陷需记录严重度、影响和负责人接受情况，不得影响承诺功能。
 5. 中英 UI 完整；称谓文化审查、拼音和朗读降级通过；以 WCAG 2.2 AA 为目标完成自动与人工评估，记录偏差并处理影响核心流程的障碍。
-6. 完整 JSON/CSV + 媒体备份在新实例恢复验证通过；GEDCOM 核心双版本往返及损失报告正确；回收站、日志和高风险操作二次验证通过。
-7. 从公开仓库在独立 Cloudflare 账户/实例按部署指南可复现，真实 Secrets 和个人数据不在 GitHub；Demo 使用独立资源；不包含 GitHub Actions/Workflows。
+6. 完整 JSON/CSV + 媒体备份在本地空库恢复验证通过；GEDCOM 核心双版本往返及损失报告正确；回收站、日志和高风险操作二次验证通过。
+7. 从公开仓库在单个 Cloudflare 生产实例按部署指南可复现，真实 Secrets 和个人数据不在 GitHub；不包含 GitHub Actions/Workflows。
 8. 产品负责人 UAT 签字/书面确认；发布 Git tag `v1.0.0`，提供 Release Notes、CHANGELOG、迁移/恢复说明及已知限制。
 
-交付物：完整源码及 pnpm lockfile；MIT LICENSE 和第三方许可清单；双语 README；PRD、架构/ADR、数据模型、API 文档、部署与维护指南、备份/恢复指南、安全与贡献指南；版本化 SQL migrations、示例配置及虚构 Demo/测试 fixtures；单元/集成/E2E 测试源码、覆盖率与验收报告、性能/浏览器/安全测试结果；独立 Demo 部署配置与 GA release。实际私人站点配置、Cloudflare 资源创建、真实家谱录入和域名生效由部署者操作，不是本文已完成事项。
+交付物：完整源码及 pnpm lockfile；MIT LICENSE 和第三方许可清单；双语 README；PRD、架构/ADR、数据模型、API 文档、部署与维护指南、备份/恢复指南、安全与贡献指南；版本化 SQL migrations、示例配置及虚构测试 fixtures；单元/集成/E2E 测试源码、覆盖率与验收报告、性能/浏览器/安全测试结果；生产部署配置与 GA release。实际私人站点配置、Cloudflare 资源创建、真实家谱录入和域名生效由部署者操作，不是本文已完成事项。
 
 ## 25. 需求确认追踪矩阵（Q01–Q36）
 
@@ -735,7 +727,7 @@ GA 发布必须同时满足：
 | Q01 | FamilyRoots | 文档信息、§2 |
 | Q02 | 通用开源产品，配置即可部署 | FR-SET-001–003，§19–20 |
 | Q03 | 单实例单家谱 | FR-SET-001 |
-| Q04 | 独立 Demo，不能查看/修改真实数据 | FR-DEMO-001–003 |
+| Q04 | 单一生产站点，两种角色均需口令 | FR-PROD-001–003 |
 | Q05 | Viewer + Admin 两个 Passcode | FR-AUTH-001，权限矩阵 |
 | Q06 | 仅 Cloudflare Secrets 配置凭证 | FR-AUTH-002，§19 |
 | Q07 | Remember me | FR-AUTH-003；24 小时/30 天默认建议沿用 |
@@ -777,7 +769,7 @@ GA 发布必须同时满足：
 | 决策 / 待验证项 | 当前 PRD 假设 | 处理方式 |
 | --- | --- | --- |
 | 品牌、域名 | 暂定宣传语、已确认私人站点目标域名 `familyroots.example.invalid`、建议 repo `familyroots`；未检查商标、名称冲突或 DNS | 品牌及实际 DNS 配置在部署时验证，不在代码硬编码作者域名 |
-| Demo | 独立公开部署 + 仅浏览器内存中的虚构数据临时编辑 | Phase 1/4 评审；任何方案都不允许真实数据接入 |
+| 部署模型 | 仅一个生产实例，Admin 和 User 都需口令 | 2026-12-15 由项目负责人确认 |
 | 私密字段 | 敏感日期/地点/照片/简介默认 Admin-only；关系可见性支持保护收养等敏感关系 | 初次设置中明确说明，产品负责人评审默认字段策略 |
 | 会话及安全 | 24 小时/30 天、D1 session、凭证生成器、轮换及限流策略 | 安全 review 与 Free CPU 实测；不降低安全标准 |
 | 保留和容量 | 30 天回收站、90 天日志、R2 默认 5 GB、D1 安全阈值、媒体大小与压缩参数 | 技术验证及设置评审；应用预算不是云账单上限 |

@@ -22,7 +22,7 @@ const env = {
   FR_DATABASE_NAME: "test-family",
   FR_DATABASE_ID: crypto.randomUUID(),
   FR_INSTANCE_ID: crypto.randomUUID(),
-  FR_ENV: "staging",
+  FR_ENV: "production",
   FR_ORIGIN: "https://ci.familyroots.local",
   FR_BUCKET: "test-media",
   FR_NAMESPACE_ID: "2010",
@@ -36,12 +36,16 @@ describe("Workers Builds", () => {
     });
     expect(config.name).toBe("familyroots");
     expect(config.vars).toEqual({
-      APP_ENV: "staging",
+      APP_ENV: "production",
       ALLOWED_ORIGIN: env.FR_ORIGIN,
       AUTH_VERSION: "1",
       INSTANCE_ID: env.FR_INSTANCE_ID,
     });
     expect(config.secrets?.required).toEqual(requiredSecrets);
+    expect(config.d1_databases).toHaveLength(1);
+    expect(config.r2_buckets).toHaveLength(1);
+    expect(config.ratelimits).toHaveLength(1);
+    expect(config).not.toHaveProperty("env");
     expect(config.d1_databases[0]).toMatchObject({
       binding: "DB",
       database_id: env.FR_DATABASE_ID,
@@ -56,7 +60,8 @@ describe("Workers Builds", () => {
       directory: "../client",
       run_worker_first: ["/api", "/api/*"],
     });
-    expect(config.workers_dev || config.preview_urls).toBe(false);
+    expect(config.workers_dev).toBe(false);
+    expect(config.preview_urls).toBe(false);
     expect(JSON.stringify(config)).not.toMatch(
       /excluded-build-token|localhost|familyroots-local/,
     );
@@ -68,6 +73,11 @@ describe("Workers Builds", () => {
     { WRANGLER_CI_OVERRIDE_NAME: "other" },
     { CLOUDFLARE_ENV: "preview" },
     { FR_ENV: "local" },
+    { FR_ENV: "staging" },
+    { FR_ENV: "demo" },
+    { FR_ENV: undefined },
+    { USER_PASSCODE: "wrong-scope" },
+    { VITE_USER_PASSCODE: "wrong-scope" },
     { VITE_CSRF_SECRET: "wrong-scope" },
     { FR_ORIGIN: "http://ci.familyroots.local" },
     { FR_ORIGIN: "https://site.example.invalid" },

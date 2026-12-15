@@ -2,28 +2,32 @@
 
 [简体中文](cloudflare-setup.zh-CN.md) · [Upgrades and recovery](deployment.md) · [Acceptance checklist](ga-checklist.md)
 
-Every push or merge to `main` triggers installation, code checks, the web and API build, reviewed D1 migrations and deployment to one Worker. No local build, Wrangler login or GitHub Actions runner is needed. Use fictional records and a separate account for the rehearsal.
+Every push or merge to `main` triggers installation, code checks, the web and API build, reviewed D1 migrations and deployment to one Worker. No local build, Wrangler login or GitHub Actions runner is needed.
+
+**One production site.** Set `FR_ENV=production`. A single `familyroots` Worker serves one HTTPS origin with one D1 database and one private R2 bucket. Both Admin and User sign in through the same passcode field. Admin manages the tree. User has read-only access to authorised content.
+
+> **Upgrading an existing configuration** Check that the Worker, hostname, D1 name and ID, bucket and instance ID are intended for production. Back up existing data. Reuse those resources, keep the same Secrets and `FR_INSTANCE_ID`, set `FR_ENV=production` in Build variables and rebuild the latest `main`. Other values stop the build before migrations. This setting does not move or clear data. Skip completed provisioning and initialisation steps.
 
 ## 1. Prepare the account
 
 Sign in to the [Cloudflare dashboard](https://dash.cloudflare.com/). Select an account with an active zone and choose an unused hostname. Attach it only after the application has deployed.
 
-- In Storage & databases → D1 SQL database, create an empty database such as `familyroots-staging-db`. Save its name and Database ID.
-- In R2 object storage, create a Standard bucket such as `familyroots-staging-media`. Keep public access, development URL and bucket custom domains disabled. Check [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and any subscription or billing prompts before proceeding.
+- In Storage & databases → D1 SQL database, create an empty database such as `familyroots-prod-db`. Save its name and Database ID.
+- In R2 object storage, create a Standard bucket such as `familyroots-prod-media`. Keep public access, development URL and bucket custom domains disabled. Check [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and any subscription or billing prompts before proceeding.
 - In Workers & Pages → Create application, create a Hello World Worker named **familyroots**. Deploy the placeholder. In Settings → Domains & Routes, disable workers.dev and Preview URLs. Do not overwrite an existing unrelated Worker.
 
-The Worker name matches the root Wrangler configuration. Use separate accounts, origins, credentials and resources for rehearsal and live use with the fixed name. Changing the environment label alone does not isolate data.
+The Worker name matches the root Wrangler configuration. Connect only this Worker. Review write access to main before connecting.
 
 ## 2. Add runtime Secrets
 
 From a trusted checkout or the GitHub file page for the [offline generator](credentials-offline.html), choose **Download raw file**. Open the saved HTML on a trusted device using a `file://` URL. The page works offline. Click Generate and save the entire set in a password manager before clearing and closing the page.
 
-Use Admin and Viewer as the two sign-in passcodes. Keep them out of Cloudflare, build logs and Git. Under **Workers & Pages → familyroots → Settings → Variables and Secrets**, add each of these four entries with type **Secret**, copy the complete matching value without quotes or labels, then save and deploy the changes.
+Use Admin and User as the two sign-in passcodes. Keep them out of Cloudflare, build logs and Git. Under **Workers & Pages → familyroots → Settings → Variables and Secrets**, add each of these four entries with type **Secret**, copy the complete matching value without quotes or labels, then save and deploy the changes.
 
 | Worker Secret | Expected value |
 | --- | --- |
 | `ADMIN_PASSCODE_VERIFIER` | Admin verifier starting with `v1:` |
-| `VIEWER_PASSCODE_VERIFIER` | Viewer verifier starting with `v1:` |
+| `VIEWER_PASSCODE_VERIFIER` | User verifier (internal role `viewer`) starting with `v1:` |
 | `CSRF_SECRET` | 43 characters |
 | `RATE_KEY_SECRET` | A distinct 43-character value |
 
@@ -35,7 +39,7 @@ On the existing Worker choose **Settings → Builds (or Build) → Connect**. Li
 
 | Setting | Value |
 | --- | --- |
-| Production branch | `main` even for the staging account |
+| Production branch | `main` |
 | Root directory | Repository root, default or `/` |
 | Build command | `pnpm build:cloudflare` |
 | Deploy command | `pnpm deploy:cloudflare` |
@@ -49,7 +53,7 @@ Add eight ordinary variables under **Settings → Build → Build variables and 
 
 | Variable | Value |
 | --- | --- |
-| `FR_ENV` | `staging` for rehearsal or `production` for live use |
+| `FR_ENV` | Required, only `production` is accepted |
 | `FR_ORIGIN` | Your HTTPS origin including the scheme and lowercase ASCII hostname, without a port, path, query or trailing slash |
 | `FR_DATABASE_NAME` | The D1 database name from step 1 |
 | `FR_DATABASE_ID` | D1 Database ID from step 1, distinct from the account ID |
@@ -60,7 +64,7 @@ Add eight ordinary variables under **Settings → Build → Build variables and 
 
 Use database and bucket names of 3–63 lowercase letters, digits or hyphens starting with a letter and ending with a letter or digit. Keep automatic dependency installation enabled. The project pins Node 24.24.0 and pnpm 10.32.1. For an explicit frozen install, set `SKIP_DEPENDENCY_INSTALL=1` and use `pnpm install --frozen-lockfile && pnpm build:cloudflare` as the build command. Include development dependencies.
 
-Leave `WORKERS_CI*`, `WRANGLER_CI_*` and `CLOUDFLARE_ENV` alone. Workers Builds supplies the commit, build ID and branch. No private target file, manual binding edits or changes to the root Wrangler config are needed.
+Leave `WORKERS_CI*`, `WRANGLER_CI_*` and `CLOUDFLARE_ENV` alone. Workers Builds supplies the commit, build ID and branch. No manual binding edits or changes to the root Wrangler config are needed. Builds run `pnpm test:production` with temporary data to check configuration, passcodes and access control. A failure blocks deployment.
 
 ## 4. Check deployment and attach the hostname
 
@@ -73,7 +77,7 @@ SELECT name, applied_at FROM d1_migrations ORDER BY id;
 ```
 
 4. Under **Settings → Domains & Routes → Add → Custom Domain**, enter just the hostname from `FR_ORIGIN`. Check the hostname is unused before saving. Cloudflare creates DNS records and issues a certificate. Wait for HTTPS to become available. Keep R2 private.
-5. Check `/api/v1/health` for HTTP 200, `data.status = ok` and the version. This only tests Worker reachability. Sign in as Admin, initialise a fictional family and add a private attachment. Sign out and check Viewer access and privacy. Complete the [acceptance checklist](ga-checklist.md).
+5. Check `/api/v1/health` for HTTP 200, `data.status = ok` and the version. This only tests Worker reachability. In a private window, direct visits to `/tree` and `/admin/setup` must prompt for a passcode. On first use of an empty database, sign in as Admin and initialise with fictional data. Sign out and sign back in as User. Check private fields and admin controls are hidden. Sign out and refresh to confirm the login page returns. Complete the [acceptance checklist](ga-checklist.md).
 6. Merge a small change into `main` and confirm the new commit deploys automatically with existing records and files intact. Protect the branch and review deploy scripts and SQL. Anyone who can change the branch can change the code running in the account.
 
 ## Troubleshooting

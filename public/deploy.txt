@@ -1,4 +1,0 @@
-FamilyRoots · 自行部署 / Self-hosting
-
-使用项目源码及 docs/deployment.md。请在独立测试账户创建私有 D1 与 R2 资源，生成全新凭证，完成验收后再上线。请勿在 Demo 输入真实资料。
-Use the source project and docs/deployment.md. Provision isolated test D1 and private R2 resources. Generate fresh credentials and verify the deployment before launch. Use only fictional data in this demo.

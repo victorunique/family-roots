@@ -1,7 +1,0 @@
-{
-"name":"familyroots-demo",
-"compatibility_date":"2026-07-30",
-"workers_dev":false,
-"preview_urls":false,
-"assets":{"directory":"dist/demo","not_found_handling":"single-page-application"}
-}

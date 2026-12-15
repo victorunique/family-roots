@@ -50,11 +50,7 @@ api.use("*", async (c, next) => {
   await config(c);
   const write = !["GET", "HEAD"].includes(c.req.method);
   const origin = new URL(c.req.url).origin;
-  if (
-    write &&
-    (origin !== c.env.ALLOWED_ORIGIN || c.req.header("Origin") !== origin)
-  )
-    fail(403, "FORBIDDEN");
+  if (write && c.req.header("Origin") !== origin) fail(403, "FORBIDDEN");
   if (c.req.path !== "/api/v1/auth/login") {
     const s = await access(c);
     if (

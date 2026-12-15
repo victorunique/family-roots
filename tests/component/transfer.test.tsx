@@ -15,7 +15,6 @@ import Transfer, {
   restore,
   chunks,
 } from "../../apps/web/src/Transfer";
-import { Demo } from "../../apps/demo/Demo";
 import { blank } from "../../packages/exchange/model";
 import { reset } from "../../apps/web/src/api";
 const s = {
@@ -27,21 +26,6 @@ afterEach(() => {
   cleanup();
   reset();
   vi.unstubAllGlobals();
-});
-test("isolated demo edits in memory", () => {
-  const fetch = vi.fn();
-  vi.stubGlobal("fetch", fetch);
-  render(<Demo />);
-  fireEvent.click(screen.getAllByText("Edit")[0]!);
-  fireEvent.change(screen.getByLabelText("English name"), {
-    target: { value: "Temporary" },
-  });
-  fireEvent.click(screen.getByText("Save"));
-  screen.getByText(/· Temporary/);
-  fireEvent.click(screen.getByText("Reset"));
-  expect(screen.queryByText(/Temporary/)).toBeNull();
-  expect(fetch).not.toHaveBeenCalled();
-  expect(document.querySelector("input[type=file]")).toBeNull();
 });
 test("client paging, GEDCOM download, staged retries and cancellation", async () => {
   const send = vi.fn(async (path: string) =>

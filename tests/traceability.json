@@ -221,30 +221,6 @@
     "journeys": ["PRD:E2E-13", "TDD:E2E-14"],
     "evidence": "docs/delivery.md"
   },
-  "FR-DEMO-001": {
-    "phase": 4,
-    "screensAndCases": "S26 / UX-24",
-    "tests": ["tests/component/transfer.test.tsx", "tests/e2e/demo.spec.ts"],
-    "status": "partial",
-    "journeys": ["PRD:E2E-03", "TDD:E2E-16"],
-    "evidence": "docs/delivery.md"
-  },
-  "FR-DEMO-002": {
-    "phase": 4,
-    "screensAndCases": "S26 / UX-24",
-    "tests": ["tests/component/transfer.test.tsx", "tests/e2e/demo.spec.ts"],
-    "status": "partial",
-    "journeys": ["PRD:E2E-03", "TDD:E2E-16"],
-    "evidence": "docs/delivery.md"
-  },
-  "FR-DEMO-003": {
-    "phase": 4,
-    "screensAndCases": "S26 / UX-24",
-    "tests": ["tests/component/transfer.test.tsx", "tests/e2e/demo.spec.ts"],
-    "status": "partial",
-    "journeys": ["PRD:E2E-03", "TDD:E2E-16"],
-    "evidence": "docs/delivery.md"
-  },
   "FR-EVT-001": {
     "phase": 3,
     "screensAndCases": "S02, S05, S09, S16 / UX-18",
@@ -518,6 +494,37 @@
     ],
     "status": "partial",
     "journeys": ["PRD:E2E-02", "TDD:E2E-02"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PROD-001": {
+    "phase": 4,
+    "screensAndCases": "S01, S27 / UX-24,28",
+    "tests": ["tests/unit/cloudflare.test.ts", "scripts/check-cloudflare.mjs"],
+    "status": "partial",
+    "journeys": ["PRD:E2E-03", "PRD:E2E-18", "TDD:E2E-16"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PROD-002": {
+    "phase": 4,
+    "screensAndCases": "S01, S27 / UX-24,28",
+    "tests": [
+      "tests/security/production.test.ts",
+      "tests/e2e/production.spec.ts",
+      "tests/e2e/family.spec.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-03", "PRD:E2E-18", "TDD:E2E-16"],
+    "evidence": "docs/delivery.md"
+  },
+  "FR-PROD-003": {
+    "phase": 4,
+    "screensAndCases": "S01, S27 / UX-24,28",
+    "tests": [
+      "tests/security/production.test.ts",
+      "tests/e2e/production.spec.ts"
+    ],
+    "status": "partial",
+    "journeys": ["PRD:E2E-03", "PRD:E2E-18", "TDD:E2E-16"],
     "evidence": "docs/delivery.md"
   },
   "FR-REL-001": {

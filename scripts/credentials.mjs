@@ -44,7 +44,7 @@ if (
     writeFileSync(".dev.vars", vars, { mode: 0o600, flag: "wx" });
     writeFileSync(
       ".private/local-access.txt",
-      "Admin " + admin + "\nViewer " + viewer + "\n",
+      "Admin " + admin + "\nUser " + viewer + "\n",
       { mode: 0o600, flag: "wx" },
     );
     console.log("Local only. See .private/local-access.txt");
@@ -52,7 +52,7 @@ if (
     console.log(
       "Record privately, then configure the four Worker secrets and rotate AUTH_VERSION.\nAdmin",
       admin,
-      "\nViewer",
+      "\nUser",
       viewer,
       "\n" + vars,
     );

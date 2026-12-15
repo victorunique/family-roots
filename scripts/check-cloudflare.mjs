@@ -14,7 +14,7 @@ const testEnv = {
   WORKERS_CI_BRANCH: "main",
   WORKERS_CI_BUILD_UUID: randomUUID(),
   WORKERS_CI_COMMIT_SHA: "0".repeat(40),
-  FR_ENV: "staging",
+  FR_ENV: "production",
   FR_DATABASE_NAME: "fr-smoke-db",
   FR_DATABASE_ID: randomUUID(),
   FR_BUCKET: "fr-smoke-media",
@@ -41,6 +41,7 @@ assert.throws(
 );
 assert.equal(calls, 1);
 for (const override of [
+  { FR_ENV: "staging" },
   { FR_BUCKET: "fr-other" },
   { WORKERS_CI_BUILD_UUID: randomUUID() },
   { WORKERS_CI_COMMIT_SHA: "a".repeat(40) },

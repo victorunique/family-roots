@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import {
-  cloudTarget,
   configPath,
   deploymentConfig,
   writeTarget,
@@ -27,7 +26,7 @@ export function context(env) {
         env.WRANGLER_CI_OVERRIDE_NAME === "familyroots"),
     "Connect the familyroots Worker without an environment override",
   );
-  const config = deploymentConfig(cloudTarget(env), true);
+  const config = deploymentConfig(env);
   return {
     commit: env.WORKERS_CI_COMMIT_SHA,
     build: env.WORKERS_CI_BUILD_UUID,
@@ -68,7 +67,13 @@ export function wrangler(args) {
 }
 export function build(env) {
   const metadata = context(env);
-  for (const step of ["config:check", "lint", "typecheck", "build"]) {
+  for (const step of [
+    "config:check",
+    "lint",
+    "typecheck",
+    "test:production",
+    "build",
+  ]) {
     execFileSync("pnpm", ["run", step], { stdio: "inherit" });
   }
   writeTarget(metadata.config);
