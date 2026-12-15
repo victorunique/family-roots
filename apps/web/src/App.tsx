@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useState, useRef } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -379,9 +386,11 @@ export function App() {
     [error, setError] = useState<unknown>(),
     [expired, showExpired] = useState(false);
   const channel = useRef<BroadcastChannel | null>(null),
+    validation = useRef<Promise<Session> | null>(null),
     pending = useRef<Session | undefined>(undefined);
   const from = useRef(safePath(location.pathname));
   function end(expired: boolean) {
+    validation.current = null;
     reset();
     set(undefined);
     showExpired(expired);
@@ -389,19 +398,32 @@ export function App() {
     setError(null);
     navigate("/login", { replace: true });
   }
-  async function validate() {
+  async function validate(background = false) {
     if (pending.current) return;
+    // A routine poll must not collapse the document or steal input focus.
+    // If the previous check has stalled for a full interval, cover private data.
+    if (background && validation.current) {
+      check(true);
+      return;
+    }
+    if (!background) check(true);
+    const request = api<Session>("auth/session");
+    validation.current = request;
     try {
-      const active = await api<Session>("auth/session");
-      set((existing) => {
-        if (existing?.csrfToken !== active.csrfToken) queries.clear();
-        return active;
-      });
-      await queries.invalidateQueries();
+      const active = await request;
+      if (validation.current !== request) return;
+      const sameSession =
+        session?.csrfToken === active.csrfToken && session.role === active.role;
+      if (!sameSession) reset();
+      set(active);
+      if (sameSession) {
+        await queries.invalidateQueries();
+        if (validation.current !== request) return;
+      }
       setError(null);
-      check(false);
+      check(document.hidden);
     } catch (err) {
-      if (err instanceof Failure) {
+      if (validation.current === request && err instanceof Failure) {
         if (["AUTH_REQUIRED", "SESSION_EXPIRED"].includes(err.code))
           end(err.code === "SESSION_EXPIRED");
         else {
@@ -409,14 +431,15 @@ export function App() {
           check(false);
         }
       }
+    } finally {
+      if (validation.current === request) validation.current = null;
     }
   }
+  const refresh = useEffectEvent(
+    (background = false) => void validate(background),
+  );
   useEffect(() => {
     const expire = () => end(true);
-    const refresh = () => {
-      check(true);
-      void validate();
-    };
     const visibility = () => {
       if (document.hidden) check(true);
       else refresh();
@@ -439,11 +462,12 @@ export function App() {
     window.addEventListener("expired", expire);
     window.addEventListener("pageshow", restore);
     document.addEventListener("visibilitychange", visibility);
-    void validate();
+    refresh();
     const timer = setInterval(() => {
-      if (!document.hidden && location.pathname !== "/login") refresh();
+      if (!document.hidden && location.pathname !== "/login") refresh(true);
     }, 60000);
     return () => {
+      validation.current = null;
       clearInterval(timer);
       bc?.close();
       window.removeEventListener("storage", sync);
@@ -492,7 +516,7 @@ export function App() {
         </main>
       ) : session ? (
         <main id="main" hidden={checking}>
-          <Family key={session.csrfToken} s={session} />
+          <Family key={session.role + session.csrfToken} s={session} />
         </main>
       ) : checking ? (
         <main role="status">{t("loading")}</main>
@@ -500,6 +524,7 @@ export function App() {
         <Login
           expired={expired}
           enter={(s) => {
+            validation.current = null;
             reset();
             set(s);
             navigate(from.current, { replace: true });

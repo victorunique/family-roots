@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { test, expect, vi, afterEach } from "vitest";
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -131,6 +132,38 @@ test("unavailable and offline retry, viewer waiting, expiration", async () => {
   await screen.findByText(/hasn’t been set up/);
   fireEvent(window, new Event("expired"));
   await screen.findByText(/session has expired/);
+});
+test("a late session response cannot undo a logout from another tab", async () => {
+  const channel = { onmessage: vi.fn(), close: vi.fn() };
+  vi.stubGlobal(
+    "BroadcastChannel",
+    vi.fn(function () {
+      return channel;
+    }),
+  );
+  let finish!: (response: Response) => void;
+  const delayed = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(response({ ...session, role: "viewer" }))
+    .mockResolvedValueOnce(response({ initialized: false }))
+    .mockReturnValueOnce(delayed);
+  vi.stubGlobal("fetch", fetch);
+  mount();
+  const waiting = await screen.findByText(/hasn’t been set up/);
+  const signal = (data: string) =>
+    act(() => {
+      channel.onmessage(new MessageEvent("message", { data }));
+    });
+  signal("refresh");
+  expect(waiting.closest("main")?.hidden).toBe(true);
+  signal("logout");
+  await screen.findByText(/session has expired/);
+  await act(async () => finish(response(session)));
+  expect(screen.getByLabelText("Passcode")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(3);
 });
 import { resolvePair } from "../../packages/kinship";
 import type { Graph } from "../../packages/domain/graph";
