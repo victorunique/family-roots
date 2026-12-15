@@ -78,8 +78,8 @@ export function familyLayout(
   centred: boolean,
   detailed: boolean,
 ) {
-  const cardWidth = detailed ? 260 : 204,
-    spacing = detailed ? 258 : 174;
+  const cardWidth = detailed ? 336 : 288,
+    spacing = detailed ? 258 : 186;
   const ids = new Set(positions.map((n) => n.id));
   const adjacency = new Map<string, { id: string; delta: number }[]>();
   for (const edge of graph.relations) {
@@ -175,11 +175,11 @@ export function occurrences<
     const from = primary.get(edge.source),
       to = primary.get(edge.target);
     if (!from || !to) return edge;
-    const y = from.y + (parents.has(edge.id) ? (detailed ? 258 : 174) : 0);
+    const y = from.y + (parents.has(edge.id) ? (detailed ? 258 : 186) : 0);
     if (y === to.y) return edge;
     const id = to.id + "@" + y;
     if (!copies.has(id)) {
-      const x = (right.get(y) ?? from.x) + (detailed ? 260 : 204);
+      const x = (right.get(y) ?? from.x) + (detailed ? 336 : 288);
       nodes.push({ id, x, y, personId: to.id });
       right.set(y, x);
       copies.add(id);

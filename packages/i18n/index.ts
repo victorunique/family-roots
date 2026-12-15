@@ -43,6 +43,10 @@ const words: Record<string, [string, string]> = {
   adminSystemGroup: ["History, recycle bin & settings", "日志、回收站与设置"],
   clearFilters: ["Clear filters", "清除筛选"],
   selectedCount: ["{{n}} selected", "已选 {{n}} 项"],
+  autoLayout: ["Auto-layout", "自动排版"],
+  editLinkBtn: ["Edit relationship", "编辑关系"],
+  unlinkEdge: ["Disconnect", "断开关系"],
+  dragHint: ["Drag to connect or click to add", "拖线连接或点击新增"],
   gedReviewNames: [
     "Check {{n}} unparsed names. Each will be stored as a private nickname on a person marked Name unknown.",
     "请核对 {{n}} 个无法拆分的姓名。系统将这些人物标为“姓名未知”，原名保存为仅管理员可见的昵称。",

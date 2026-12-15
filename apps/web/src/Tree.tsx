@@ -3,6 +3,8 @@ import {
   ReactFlow,
   Background,
   BackgroundVariant,
+  ConnectionMode,
+  type Connection,
   type Node,
   type ReactFlowInstance,
   type Edge,
@@ -12,22 +14,38 @@ import { useTranslation } from "react-i18next";
 import {
   Crosshair,
   Info,
+  LayoutGrid,
   Maximize2,
   Minus,
   Plus,
   SlidersHorizontal,
   Waypoints,
 } from "lucide-react";
-import { type Graph, ends } from "../../../packages/domain/graph";
+import {
+  type Graph,
+  type Relation,
+  ends,
+} from "../../../packages/domain/graph";
 import type { Person, Session } from "../../../packages/domain";
 import { familyLayout, neighbourhood, occurrences } from "./graph";
 import { age, localDay } from "../../../packages/domain/date";
 import { Export } from "./Export";
 import { FamilyNode, type FamilyNodeData } from "./components/FamilyNode";
+import { FamilyEdge, type FamilyEdgeData } from "./components/FamilyEdge";
 import { TreeInspector } from "./components/TreeInspector";
+import {
+  chooseHandles,
+  clearSavedPositions,
+  inferRoleFromHandles,
+  loadSavedPositions,
+  savePositions,
+  type Point,
+  type PositionMap,
+} from "./components/treeCanvas";
 import type { RelativeRole } from "./RelativeFields";
 
 const nodeTypes = { family: FamilyNode };
+const edgeTypes = { family: FamilyEdge };
 
 function formatBirthAge(
   p: Person,
@@ -56,27 +74,49 @@ function buildEdges(
   graph: Graph,
   visible: Set<string>,
   t: (k: string) => string,
+  posById: Map<string, Point>,
+  selectedEdgeId: string,
+  isAdmin: boolean,
+  onEditRelation?: (relation: Relation) => void,
+  onDeleteRelation?: (relation: Relation) => void,
 ): Edge[] {
   return graph.relations
     .filter((r) => ends(r).every((id) => visible.has(id)))
     .map((r) => {
       const [source, target] = ends(r);
       const past = r.type !== "sibling" && r.status !== "current";
-      const showLabel = past || r.kind !== "biological";
+      const alwaysShowLabel = past || r.kind !== "biological";
       const colorVar = past
         ? "historical"
         : r.kind === "biological"
           ? "biological"
           : "social";
+      const text =
+        t(r.kind === "step" ? "stepParent" : r.kind) +
+        (past ? " · " + t(r.status) : "");
+      const handles = chooseHandles(
+        r.type,
+        posById.get(source),
+        posById.get(target),
+      );
+      const data: FamilyEdgeData = {
+        relation: r,
+        text,
+        alwaysShowLabel,
+        isSelected: r.id === selectedEdgeId,
+        isAdmin,
+        onEdit: onEditRelation,
+        onDelete: onDeleteRelation,
+      };
       return {
         source,
         target,
         id: r.id,
-        type: "smoothstep",
-        label: showLabel
-          ? t(r.kind === "step" ? "stepParent" : r.kind) +
-            (past ? " · " + t(r.status) : "")
-          : undefined,
+        type: "family",
+        sourceHandle: handles.sourceHandle,
+        targetHandle: handles.targetHandle,
+        label: text,
+        data,
         style: {
           stroke: `var(--edge-${colorVar})`,
           strokeWidth: 2,
@@ -86,17 +126,6 @@ function buildEdges(
               ? ""
               : "10 4 2 4",
         },
-        labelStyle: {
-          fill: "var(--muted)",
-          fontSize: 11,
-          fontWeight: 600,
-        },
-        labelBgStyle: {
-          fill: "var(--surface)",
-          fillOpacity: 0.92,
-        },
-        labelBgPadding: [6, 3] as [number, number],
-        labelBgBorderRadius: 6,
       };
     });
 }
@@ -111,6 +140,9 @@ export default function Tree({
   select,
   mode,
   onAddRelative,
+  onConnectPeople,
+  onEditRelation,
+  onDeleteRelation,
   headerSlot,
   lastRelation,
 }: {
@@ -123,6 +155,10 @@ export default function Tree({
   select: (a: string, b: string) => void;
   mode: string;
   onAddRelative?: ((person: Person, role: RelativeRole) => void) | undefined;
+  onConnectPeople?:
+    ((source: Person, target: Person, role: RelativeRole) => void) | undefined;
+  onEditRelation?: ((relation: Relation) => void) | undefined;
+  onDeleteRelation?: ((relation: Relation) => void) | undefined;
   headerSlot?: ReactNode;
   lastRelation?: string | undefined;
 }) {
@@ -133,11 +169,14 @@ export default function Tree({
   const [depth, setDepth] = useState(centred ? 1 : 2);
   const [detailed, show] = useState(false);
   const [selected, choose] = useState(focus);
+  const [selectedEdgeId, setSelectedEdgeId] = useState("");
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [queryMode, setQueryMode] = useState(false);
   const [ab, setAb] = useState<[string, string]>(["", ""]);
+  const [customPositions, setCustomPositions] =
+    useState<PositionMap>(loadSavedPositions);
   const [positions, place] = useState<
     { id: string; x: number; y: number }[] | null
   >();
@@ -188,9 +227,15 @@ export default function Tree({
     return () => worker.terminate();
   }, [graph, focus, visible]);
 
-  const edges = useMemo(
-    () => buildEdges(graph, visible, t),
-    [graph, t, visible],
+  const layoutEdges = useMemo(
+    () =>
+      graph.relations
+        .filter((r) => ends(r).every((id) => visible.has(id)))
+        .map((r) => {
+          const [source, target] = ends(r);
+          return { id: r.id, sources: [source], targets: [target] };
+        }),
+    [graph, visible],
   );
 
   useEffect(() => {
@@ -213,21 +258,17 @@ export default function Tree({
         "elk.algorithm": "layered",
         "elk.direction": "DOWN",
         "elk.layered.spacing.nodeNodeBetweenLayers": "96",
-        "elk.spacing.nodeNode": "44",
+        "elk.spacing.nodeNode": "84",
       },
       children: [...visible].map((id) => ({
         id,
         width: detailed ? 248 : 204,
         height: detailed ? 116 : 84,
       })),
-      edges: edges.map((e) => ({
-        id: e.id,
-        sources: [e.source],
-        targets: [e.target],
-      })),
+      edges: layoutEdges,
     });
     return () => worker.terminate();
-  }, [visible, edges, detailed, focus, graph, centred]);
+  }, [visible, layoutEdges, detailed, focus, graph, centred]);
 
   function toggleFold(id: string) {
     fold((prev) => {
@@ -239,6 +280,7 @@ export default function Tree({
   }
 
   function handleNodeSelect(personId: string, nodeId?: string) {
+    setSelectedEdgeId("");
     if (queryMode) {
       setAb(([a, b]) =>
         !a ? [personId, ""] : !b ? [a, personId] : [personId, ""],
@@ -252,18 +294,100 @@ export default function Tree({
     }
   }
 
+  function handleConnect(connection: Connection) {
+    if (!onConnectPeople || !connection.source || !connection.target) return;
+    const sourceCard = cards.find((c) => c.id === connection.source);
+    const targetCard = cards.find((c) => c.id === connection.target);
+    const sourcePerson = sourceCard
+      ? people.get(sourceCard.personId)
+      : undefined;
+    const targetPerson = targetCard
+      ? people.get(targetCard.personId)
+      : undefined;
+    if (!sourcePerson || !targetPerson || sourcePerson.id === targetPerson.id) {
+      return;
+    }
+    const role = inferRoleFromHandles(
+      connection.sourceHandle,
+      connection.targetHandle,
+    );
+    onConnectPeople(sourcePerson, targetPerson, role);
+  }
+
   const person = people.get(selected) ?? people.get(focus);
-  const { nodes: cards, links } = occurrences(
-    graph,
-    positions ?? [],
-    edges,
-    detailed,
+  const { nodes: baseCards, links: baseLinks } = useMemo(
+    () =>
+      occurrences(
+        graph,
+        positions ?? [],
+        graph.relations
+          .filter((r) => ends(r).every((id) => visible.has(id)))
+          .map((r) => {
+            const [source, target] = ends(r);
+            return { id: r.id, source, target };
+          }),
+        detailed,
+      ),
+    [graph, positions, visible, detailed],
   );
+
+  const cards = useMemo(
+    () =>
+      baseCards.map((n) => {
+        const custom = customPositions[n.id];
+        return custom ? { ...n, x: custom.x, y: custom.y } : n;
+      }),
+    [baseCards, customPositions],
+  );
+
+  const posById = useMemo(
+    () => new Map(cards.map((n) => [n.id, { x: n.x, y: n.y }])),
+    [cards],
+  );
+
+  const links = useMemo(() => {
+    const targetById = new Map(baseLinks.map((e) => [e.id, e.target]));
+    return buildEdges(
+      graph,
+      visible,
+      t,
+      posById,
+      selectedEdgeId,
+      isAdmin,
+      onEditRelation,
+      onDeleteRelation,
+    ).map((edge) => {
+      const target = targetById.get(edge.id) ?? edge.target;
+      const rel = (edge.data as unknown as FamilyEdgeData).relation;
+      const handles = chooseHandles(
+        rel.type,
+        posById.get(edge.source),
+        posById.get(target),
+      );
+      return {
+        ...edge,
+        target,
+        sourceHandle: handles.sourceHandle,
+        targetHandle: handles.targetHandle,
+      };
+    });
+  }, [
+    baseLinks,
+    graph,
+    visible,
+    t,
+    posById,
+    selectedEdgeId,
+    isAdmin,
+    onEditRelation,
+    onDeleteRelation,
+  ]);
 
   const nodes: Node[] = cards
     .filter((n) => people.has(n.personId))
     .map((n) => {
       const p = people.get(n.personId)!;
+      const custom = customPositions[n.id];
       const data: FamilyNodeData = {
         personId: n.personId,
         person: p,
@@ -296,7 +420,7 @@ export default function Tree({
       return {
         id: n.id,
         type: "family",
-        position: { x: n.x, y: n.y },
+        position: custom ? { x: custom.x, y: custom.y } : { x: n.x, y: n.y },
         initialWidth: detailed ? 248 : 204,
         initialHeight: detailed ? 116 : 84,
         data,
@@ -320,6 +444,7 @@ export default function Tree({
               setAb(["", ""]);
               setSettingsOpen(false);
               setLegendOpen(false);
+              setSelectedEdgeId("");
             }}
           >
             <Waypoints aria-hidden="true" />
@@ -438,20 +563,42 @@ export default function Tree({
             nodes={nodes}
             edges={links}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            connectionMode={ConnectionMode.Loose}
             onInit={ready}
             fitView
             fitViewOptions={{ padding: 0.28, maxZoom: 1 }}
-            nodesDraggable={false}
-            nodesConnectable={false}
+            nodesDraggable
+            nodesConnectable={isAdmin && !queryMode}
+            onConnect={handleConnect}
             onPaneClick={() => {
               setSettingsOpen(false);
               setLegendOpen(false);
+              setSelectedEdgeId("");
+            }}
+            onEdgeClick={(_, edge) => {
+              setSelectedEdgeId((prev) => (prev === edge.id ? "" : edge.id));
+              setInspectorOpen(false);
             }}
             onNodesChange={(changes) => {
+              let nextPositions: PositionMap | null = null;
+              let shouldPersist = false;
               for (const change of changes) {
-                if (change.type !== "select" || !change.selected) continue;
-                const card = cards.find((c) => c.id === change.id);
-                if (card) handleNodeSelect(card.personId);
+                if (change.type === "position" && change.position) {
+                  nextPositions = nextPositions ?? { ...customPositions };
+                  nextPositions[change.id] = {
+                    x: Math.round(change.position.x),
+                    y: Math.round(change.position.y),
+                  };
+                  if (change.dragging === false) shouldPersist = true;
+                } else if (change.type === "select" && change.selected) {
+                  const card = cards.find((c) => c.id === change.id);
+                  if (card) handleNodeSelect(card.personId);
+                }
+              }
+              if (nextPositions) {
+                setCustomPositions(nextPositions);
+                if (shouldPersist) savePositions(nextPositions);
               }
             }}
             onNodeClick={(_, node) => {
@@ -511,6 +658,30 @@ export default function Tree({
           }
         >
           <Crosshair aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="hud-icon-btn"
+          aria-label={t("autoLayout")}
+          title={t("autoLayout")}
+          onClick={() => {
+            setCustomPositions((prev) =>
+              clearSavedPositions(
+                prev,
+                cards.map((c) => c.id),
+              ),
+            );
+            requestAnimationFrame(
+              () =>
+                void flow?.fitView({
+                  padding: 0.28,
+                  maxZoom: 1,
+                  duration: 240,
+                }),
+            );
+          }}
+        >
+          <LayoutGrid aria-hidden="true" />
         </button>
       </div>
 

@@ -1177,7 +1177,10 @@ body:has(.relation-dialog[open]) {
     border-color var(--motion-fast),
     box-shadow var(--motion-fast),
     transform var(--motion-fast);
-  cursor: pointer;
+  cursor: grab;
+}
+.fnode:active {
+  cursor: grabbing;
 }
 .fnode-compact {
   width: 204px;
@@ -1297,58 +1300,96 @@ body:has(.relation-dialog[open]) {
   height: 14px;
 }
 
-/* 4-way Direct Manipulation "+" Buttons */
-.fnode-plus {
-  position: absolute;
-  width: 28px;
-  min-height: 28px;
-  padding: 0;
+/* n8n-style 4-way Interactive Connection Ports & "+" Triggers */
+.fnode-port.react-flow__handle {
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--primary);
   color: var(--on-primary);
   border: 2px solid var(--surface);
   box-shadow: var(--shadow-float);
+  display: grid;
+  place-items: center;
   opacity: 0;
-  transform: scale(0.82);
-  pointer-events: none;
   transition:
     opacity var(--motion-fast),
-    transform var(--motion-fast);
-  z-index: 5;
+    transform var(--motion-fast),
+    background var(--motion-fast);
+  z-index: 6;
+  cursor: crosshair;
 }
-.fnode-plus svg {
-  width: 15px;
-  height: 15px;
+.fnode-port.react-flow__handle svg {
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
 }
-.fnode:hover .fnode-plus,
-.fnode:focus-within .fnode-plus,
-.fnode.is-selected .fnode-plus {
+.fnode:hover .fnode-port.react-flow__handle,
+.fnode:focus-within .fnode-port.react-flow__handle,
+.fnode.is-selected .fnode-port.react-flow__handle,
+.react-flow.connecting .fnode-port.react-flow__handle {
   opacity: 1;
-  transform: scale(1);
-  pointer-events: auto;
 }
-.fnode-plus:hover {
-  transform: scale(1.12);
+.fnode-port.react-flow__handle:hover {
+  background: var(--selected);
+  transform: scale(1.15);
 }
-.fnode-plus-top {
-  top: -14px;
-  left: 50%;
-  margin-left: -14px;
+.fnode-port-top.react-flow__handle {
+  top: -12px;
 }
-.fnode-plus-bottom {
-  bottom: -14px;
-  left: 50%;
-  margin-left: -14px;
+.fnode-port-bottom.react-flow__handle {
+  bottom: -12px;
 }
-.fnode-plus-right {
-  right: -14px;
-  top: 50%;
-  margin-top: -14px;
+.fnode-port-right.react-flow__handle {
+  right: -12px;
 }
-.fnode-plus-left {
-  left: -14px;
-  top: 50%;
-  margin-top: -14px;
+.fnode-port-left.react-flow__handle {
+  left: -12px;
+}
+.react-flow__connection-path {
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+}
+
+/* Interactive FamilyEdge Midpoint Pill */
+.fedge-pill {
+  position: absolute;
+  pointer-events: all;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  box-shadow: var(--shadow-float);
+  z-index: 8;
+}
+.fedge-pill-selected {
+  color: var(--text);
+  border-color: var(--primary);
+  padding: 4px 8px 4px 12px;
+  z-index: 15;
+}
+.fedge-btn {
+  width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--primary);
+}
+.fedge-btn svg {
+  width: 13px;
+  height: 13px;
+}
+.fedge-btn-danger {
+  color: var(--danger);
 }
 
 /* Floating A/B Query Bar */

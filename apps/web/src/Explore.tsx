@@ -682,8 +682,11 @@ function TreePage({
     innerWidth < 640 && !printing ? "list" : "vertical",
   );
   const [editing, edit] = useState<
-    { anchor: string; role?: RelativeRole; existing?: string } | undefined
+    | { anchor: string; role?: RelativeRole; existing?: string; old?: Relation }
+    | undefined
   >(initial?.existing !== undefined ? initial : undefined);
+  const [removingRelation, setRemovingRelation] = useState<Relation>();
+  const { write, busy } = useWrite(o.s);
   const [last, saved] = useState(initial?.relationId);
   const admin = !printing && o.s.role === "admin";
   const anchor = o.graph.people.find((p) => p.id === editing?.anchor);
@@ -766,6 +769,19 @@ function TreePage({
                 ? (person, role) => edit({ anchor: person.id, role })
                 : undefined
             }
+            onConnectPeople={
+              admin
+                ? (source, target, role) =>
+                    edit({ anchor: source.id, existing: target.id, role })
+                : undefined
+            }
+            onEditRelation={
+              admin
+                ? (relation) =>
+                    edit({ anchor: ends(relation)[0], old: relation })
+                : undefined
+            }
+            onDeleteRelation={admin ? setRemovingRelation : undefined}
             lastRelation={last}
           />
         </Suspense>
@@ -774,10 +790,33 @@ function TreePage({
         <RelationEditor
           o={o}
           p={anchor}
+          old={editing.old}
           role={editing.role}
           existing={editing.existing}
           close={() => edit(undefined)}
           saved={saved}
+        />
+      )}
+      {admin && (
+        <AlertDialog
+          open={!!removingRelation}
+          title={t("unlinkEdge")}
+          message={t("unlink")}
+          confirmLabel={t("unlinkEdge")}
+          cancelLabel={t("cancel")}
+          danger
+          busy={busy}
+          onCancel={() => setRemovingRelation(undefined)}
+          onConfirm={async () => {
+            if (!removingRelation) return;
+            await write(
+              "relationships/" + removingRelation.id,
+              {},
+              "DELETE",
+              removingRelation.version,
+            );
+            setRemovingRelation(undefined);
+          }}
         />
       )}
     </div>

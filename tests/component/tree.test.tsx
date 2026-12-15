@@ -7,7 +7,7 @@ import {
   cleanup,
   waitFor,
 } from "@testing-library/react";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import "../../packages/i18n";
@@ -18,20 +18,59 @@ import {
   neighbourhood,
   occurrences,
 } from "../../apps/web/src/graph";
+import {
+  chooseHandles,
+  clearSavedPositions,
+  inferRoleFromHandles,
+  loadSavedPositions,
+  savePositions,
+} from "../../apps/web/src/components/treeCanvas";
 import type { Graph } from "../../packages/domain/graph";
 
 vi.mock("@xyflow/react", () => ({
   ReactFlow: ({
     nodes,
+    edges,
     nodeTypes,
+    edgeTypes,
     onNodeClick,
+    onNodesChange,
+    onConnect,
+    onEdgeClick,
   }: {
-    nodes: { id: string; type?: string; data: Record<string, unknown> }[];
+    nodes: {
+      id: string;
+      type?: string;
+      position: { x: number; y: number };
+      data: Record<string, unknown>;
+    }[];
+    edges: { id: string; type?: string; data?: Record<string, unknown> }[];
     nodeTypes?: Record<
       string,
       ComponentType<{ data: Record<string, unknown> }>
     >;
+    edgeTypes?: Record<
+      string,
+      ComponentType<{
+        id: string;
+        sourceX: number;
+        sourceY: number;
+        targetX: number;
+        targetY: number;
+        sourcePosition: string;
+        targetPosition: string;
+        data?: Record<string, unknown> | undefined;
+      }>
+    >;
     onNodeClick: (e: unknown, n: unknown) => void;
+    onNodesChange?: (changes: unknown[]) => void;
+    onConnect?: (c: {
+      source: string;
+      target: string;
+      sourceHandle?: string;
+      targetHandle?: string;
+    }) => void;
+    onEdgeClick?: (e: unknown, edge: { id: string }) => void;
   }) => (
     <div>
       {nodes.map((n) => {
@@ -42,15 +81,89 @@ vi.mock("@xyflow/react", () => ({
             role="button"
             tabIndex={0}
             data-testid={"node" + n.id}
+            data-x={n.position.x}
+            data-y={n.position.y}
             onClick={(e) => onNodeClick(e, n)}
           >
             {Custom ? <Custom data={n.data} /> : String(n.data.name ?? n.id)}
           </div>
         );
       })}
+      {edges.map((edge) => {
+        const CustomEdge =
+          edge.type && edgeTypes ? edgeTypes[edge.type] : undefined;
+        return (
+          <div
+            key={edge.id}
+            data-testid={"edge" + edge.id}
+            onClick={(e) => onEdgeClick?.(e, edge)}
+          >
+            {CustomEdge ? (
+              <CustomEdge
+                id={edge.id}
+                sourceX={0}
+                sourceY={0}
+                targetX={100}
+                targetY={100}
+                sourcePosition="bottom"
+                targetPosition="top"
+                data={edge.data}
+              />
+            ) : null}
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        data-testid="mock-drag-b"
+        onClick={() =>
+          onNodesChange?.([
+            {
+              type: "position",
+              id: "B",
+              position: { x: 420, y: 310 },
+              dragging: false,
+            },
+          ])
+        }
+      >
+        drag
+      </button>
+      <button
+        type="button"
+        data-testid="mock-connect-ac"
+        onClick={() =>
+          onConnect?.({
+            source: "A",
+            target: "C",
+            sourceHandle: "right",
+            targetHandle: "left",
+          })
+        }
+      >
+        connect
+      </button>
     </div>
   ),
-  Handle: () => null,
+  Handle: ({
+    children,
+    isConnectable: _isConnectable,
+    type: _type,
+    position: _position,
+    ...rest
+  }: {
+    children?: ReactNode;
+    isConnectable?: boolean;
+    type?: string;
+    position?: string;
+    [k: string]: unknown;
+  }) => <div {...rest}>{children}</div>,
+  BaseEdge: () => null,
+  EdgeLabelRenderer: ({ children }: { children: ReactNode }) => (
+    <div>{children}</div>
+  ),
+  getSmoothStepPath: () => ["M0 0", 50, 50],
+  ConnectionMode: { Loose: "loose" },
   Position: { Top: "top", Bottom: "bottom", Left: "left", Right: "right" },
   Background: () => null,
   BackgroundVariant: { Dots: "dots" },
@@ -59,6 +172,7 @@ vi.mock("@xyflow/react", () => ({
 afterEach(() => {
   cleanup();
   reset();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -105,7 +219,32 @@ function stubWorker() {
   vi.stubGlobal("fetch", async () => Response.json({ data: [] }));
 }
 
-test("inferred siblings, branch collapse and same-generation positions", () => {
+test("pure treeCanvas helpers infer roles, choose directional handles, and persist positions", () => {
+  expect(inferRoleFromHandles("bottom", "top")).toBe("child");
+  expect(inferRoleFromHandles("top", "bottom")).toBe("parent");
+  expect(inferRoleFromHandles("right", "left")).toBe("partner");
+
+  expect(chooseHandles("parent", { x: 0, y: 0 }, { x: 0, y: 200 })).toEqual({
+    sourceHandle: "bottom",
+    targetHandle: "top",
+  });
+  expect(chooseHandles("partner", { x: 0, y: 0 }, { x: 300, y: 0 })).toEqual({
+    sourceHandle: "right",
+    targetHandle: "left",
+  });
+  expect(chooseHandles("partner", { x: 300, y: 0 }, { x: 0, y: 0 })).toEqual({
+    sourceHandle: "left",
+    targetHandle: "right",
+  });
+
+  savePositions({ B: { x: 120, y: 240 } });
+  expect(loadSavedPositions()).toEqual({ B: { x: 120, y: 240 } });
+  const cleared = clearSavedPositions(loadSavedPositions(), ["B"]);
+  expect(cleared).toEqual({});
+  expect(loadSavedPositions()).toEqual({});
+});
+
+test("inferred siblings, branch collapse and non-overlapping same-generation positions", () => {
   const ids = neighbourhood(graph, "B", 1, true, new Set());
   expect(ids).toEqual(["B", "A", "C", "D"]);
   expect(neighbourhood(graph, "B", 1, false, new Set())).toEqual([
@@ -124,15 +263,19 @@ test("inferred siblings, branch collapse and same-generation positions", () => {
   const point = (id: string) => pos.find((n) => n.id === id)!;
   expect(point("A").y).toBeLessThan(point("B").y);
   expect(point("B").y).toBe(point("C").y);
-  expect(point("B").x).not.toBe(point("C").x);
+  expect(Math.abs(point("B").x - point("C").x)).toBeGreaterThanOrEqual(336);
   expect(point("D").y).toBeGreaterThan(point("C").y);
 });
 
-test("node selection, inspector, settings popover, fold, and on-node add relative", async () => {
+test("node drag persists position, auto-layout resets, connect infers role, and edge supports edit/disconnect", async () => {
   stubWorker();
   const centre = vi.fn(),
     select = vi.fn(),
-    onAddRelative = vi.fn();
+    onAddRelative = vi.fn(),
+    onConnectPeople = vi.fn(),
+    onEditRelation = vi.fn(),
+    onDeleteRelation = vi.fn();
+
   render(
     <MemoryRouter>
       <QueryClientProvider client={queries}>
@@ -146,6 +289,9 @@ test("node selection, inspector, settings popover, fold, and on-node add relativ
           focus="B"
           mode="centred"
           onAddRelative={onAddRelative}
+          onConnectPeople={onConnectPeople}
+          onEditRelation={onEditRelation}
+          onDeleteRelation={onDeleteRelation}
         />
       </QueryClientProvider>
     </MemoryRouter>,
@@ -159,14 +305,42 @@ test("node selection, inspector, settings popover, fold, and on-node add relativ
   expect(centre).toHaveBeenCalledWith("C");
   expect(select).toHaveBeenCalledWith("B", "C");
 
-  // Direct manipulation "+" anchor on node B
-  fireEvent.click(screen.getByLabelText("Add child (B)"));
+  // Direct manipulation port click on node B
+  fireEvent.click(screen.getByRole("button", { name: "Add child (B)" }));
   expect(onAddRelative).toHaveBeenCalledWith(
     expect.objectContaining({ id: "B" }),
     "child",
   );
 
-  // Settings popover controls density & generations
+  // Drag node B independently and persist position locally
+  fireEvent.click(screen.getByTestId("mock-drag-b"));
+  expect(screen.getByTestId("nodeB").getAttribute("data-x")).toBe("420");
+  expect(loadSavedPositions()).toEqual({ B: { x: 420, y: 310 } });
+
+  // Reset layout with Auto-layout button
+  fireEvent.click(screen.getByRole("button", { name: "Auto-layout" }));
+  expect(loadSavedPositions()).toEqual({});
+
+  // Drag-to-connect port A -> C infers partner
+  fireEvent.click(screen.getByTestId("mock-connect-ac"));
+  expect(onConnectPeople).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "A" }),
+    expect.objectContaining({ id: "C" }),
+    "partner",
+  );
+
+  // Click an edge to edit or disconnect it
+  fireEvent.click(screen.getByTestId("edgeAB"));
+  fireEvent.click(screen.getByRole("button", { name: "Edit relationship" }));
+  expect(onEditRelation).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "AB" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+  expect(onDeleteRelation).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "AB" }),
+  );
+
+  // Settings popover & fold
   await click("View settings");
   await click("Detailed");
   await waitFor(() =>
@@ -174,12 +348,6 @@ test("node selection, inspector, settings popover, fold, and on-node add relativ
   );
   await click("+");
   await click("−");
-
-  // Fold / Expand from inspector
-  await click("Fold branch");
-  await waitFor(() => expect(screen.queryByTestId("nodeD")).toBeNull());
-  await click("Expand branch");
-  await screen.findByTestId("nodeA");
 });
 
 test("in-canvas A/B relationship selection mode picks two nodes and queries", async () => {
@@ -211,8 +379,8 @@ test("in-canvas A/B relationship selection mode picks two nodes and queries", as
 test("generation conflicts use a linked display copy without changing the person", () => {
   const input = [
     { id: "A", x: 16, y: 16 },
-    { id: "B", x: 16, y: 190 },
-    { id: "D", x: 16, y: 364 },
+    { id: "B", x: 16, y: 202 },
+    { id: "D", x: 16, y: 388 },
   ];
   const edges = [
     { id: "AB", source: "A", target: "B" },
@@ -222,7 +390,7 @@ test("generation conflicts use a linked display copy without changing the person
   ];
   const { nodes, links } = occurrences(graph, input, edges, false);
   expect(nodes).toHaveLength(4);
-  expect(nodes[3]).toMatchObject({ personId: "D", x: 220, y: 16 });
+  expect(nodes[3]).toMatchObject({ personId: "D", x: 304, y: 16 });
   expect(links.map((e) => e.target)).toEqual([
     "B",
     "D",

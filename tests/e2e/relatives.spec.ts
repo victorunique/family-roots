@@ -118,6 +118,32 @@ test("build a branch from the tree and connect an independent person from the ad
     await page.reload();
     await expect(nodes).toHaveCount(6);
     await expect(dialog).toHaveCount(0);
+
+    // Verify independent node dragging, local persistence, auto-layout reset, and non-overlapping partners
+    const robinNode = nodes.filter({ hasText: "Robin Oak" });
+    const alexNode = nodes.filter({ hasText: "Alex Oak" });
+    const robinBefore = (await robinNode.boundingBox())!;
+    const alexBefore = (await alexNode.boundingBox())!;
+    expect(Math.abs(robinBefore.x - alexBefore.x)).toBeGreaterThanOrEqual(
+      robinBefore.width + 20,
+    );
+    await page.mouse.move(
+      alexBefore.x + alexBefore.width / 2,
+      alexBefore.y + alexBefore.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      alexBefore.x + alexBefore.width / 2 + 120,
+      alexBefore.y + alexBefore.height / 2 + 60,
+      { steps: 8 },
+    );
+    await page.mouse.up();
+    const alexAfter = (await alexNode.boundingBox())!;
+    const robinAfter = (await robinNode.boundingBox())!;
+    expect(alexAfter.x).toBeGreaterThan(alexBefore.x + 50);
+    expect(Math.abs(robinAfter.x - robinBefore.x)).toBeLessThan(10);
+    await page.getByRole("button", { name: "Auto-layout" }).click();
+
     expect(
       await env.DB.prepare("SELECT count(*) FROM people").first("count(*)"),
     ).toBe(6);

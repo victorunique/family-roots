@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { Plus, ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -25,16 +26,22 @@ export type FamilyNodeData = {
   onToggleFold?: ((personId: string) => void) | undefined;
 };
 
-const anchorPositions: readonly { role: RelativeRole; pos: string }[] = [
-  { role: "parent", pos: "top" },
-  { role: "partner", pos: "right" },
-  { role: "child", pos: "bottom" },
-  { role: "sibling", pos: "left" },
+const ports: readonly {
+  id: "top" | "right" | "bottom" | "left";
+  role: RelativeRole;
+  position: Position;
+}[] = [
+  { id: "top", role: "parent", position: Position.Top },
+  { id: "right", role: "partner", position: Position.Right },
+  { id: "bottom", role: "child", position: Position.Bottom },
+  { id: "left", role: "sibling", position: Position.Left },
 ];
 
 export function FamilyNode({ data }: NodeProps) {
   const { t } = useTranslation();
   const d = data as unknown as FamilyNodeData;
+  const downAt = useRef<{ x: number; y: number } | null>(null);
+  const canEdit = d.isAdmin && !d.queryMode;
   const classes = [
     "fnode",
     d.detailed ? "fnode-detailed" : "fnode-compact",
@@ -47,12 +54,46 @@ export function FamilyNode({ data }: NodeProps) {
 
   return (
     <div className={classes} data-person-id={d.personId}>
-      <Handle type="target" position={Position.Top} className="fnode-handle" />
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        className="fnode-handle"
-      />
+      {ports.map(({ id, role, position }) => (
+        <Handle
+          key={id}
+          id={id}
+          type="source"
+          position={position}
+          isConnectable={canEdit}
+          role={canEdit ? "button" : undefined}
+          tabIndex={canEdit ? 0 : undefined}
+          className={canEdit ? `fnode-port fnode-port-${id}` : "fnode-handle"}
+          aria-label={canEdit ? `${t("add_" + role)} (${d.name})` : undefined}
+          title={canEdit ? `${t("add_" + role)} · ${t("dragHint")}` : undefined}
+          onPointerDown={(e) => {
+            downAt.current = { x: e.clientX, y: e.clientY };
+          }}
+          onKeyDown={(e) => {
+            if (!canEdit || !d.onAddRelative) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              d.onAddRelative(d.personId, role);
+            }
+          }}
+          onClick={(e) => {
+            if (!canEdit || !d.onAddRelative) return;
+            e.stopPropagation();
+            const start = downAt.current;
+            downAt.current = null;
+            if (
+              start &&
+              Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5
+            ) {
+              return;
+            }
+            d.onAddRelative(d.personId, role);
+          }}
+        >
+          {canEdit && <Plus aria-hidden="true" />}
+        </Handle>
+      ))}
       {d.abSlot && <span className="fnode-ab-badge">{d.abSlot}</span>}
       <div className="fnode-body">
         <Portrait p={d.person} label={d.name} s={d.session} />
@@ -76,7 +117,7 @@ export function FamilyNode({ data }: NodeProps) {
       {d.onToggleFold && (d.isSelected || d.isFolded) && (
         <button
           type="button"
-          className="fnode-fold"
+          className="fnode-fold nodrag nopan"
           aria-label={t(d.isFolded ? "unfold" : "fold")}
           title={t(d.isFolded ? "unfold" : "fold")}
           onClick={(e) => {
@@ -90,25 +131,6 @@ export function FamilyNode({ data }: NodeProps) {
             <ChevronDown aria-hidden="true" />
           )}
         </button>
-      )}
-      {d.isAdmin && !d.queryMode && d.onAddRelative && (
-        <div className="fnode-anchors">
-          {anchorPositions.map(({ role, pos }) => (
-            <button
-              key={role}
-              type="button"
-              className={`fnode-plus fnode-plus-${pos}`}
-              aria-label={`${t("add_" + role)} (${d.name})`}
-              title={t("add_" + role)}
-              onClick={(e) => {
-                e.stopPropagation();
-                d.onAddRelative?.(d.personId, role);
-              }}
-            >
-              <Plus aria-hidden="true" />
-            </button>
-          ))}
-        </div>
       )}
     </div>
   );
