@@ -79,7 +79,20 @@ test("build a branch from the tree and connect an independent person from the ad
       .selectOption("adoptive");
     await button("Save").click();
     await expect(nodes.filter({ hasText: "Eli Oak" })).toBeVisible();
-    await link("People").click();
+    // Verify fixed header layout stays in the exact same position across Vertical and List modes
+    const titleBefore = (await page
+      .getByRole("heading", { name: "Family tree" })
+      .boundingBox())!;
+    const modeBefore = (await button("List").boundingBox())!;
+    await button("List").click();
+    const titleAfter = (await page
+      .getByRole("heading", { name: "Family tree" })
+      .boundingBox())!;
+    const modeAfter = (await button("List").boundingBox())!;
+    expect(Math.abs(titleAfter.x - titleBefore.x)).toBeLessThan(2);
+    expect(Math.abs(titleAfter.y - titleBefore.y)).toBeLessThan(2);
+    expect(Math.abs(modeAfter.x - modeBefore.x)).toBeLessThan(2);
+    expect(Math.abs(modeAfter.y - modeBefore.y)).toBeLessThan(2);
     await link("Add a person").click();
     await name("Alex");
     await button("Save").click();
@@ -163,7 +176,7 @@ test("build a branch from the tree and connect an independent person from the ad
     await link("Family tree").click();
     await expect(nodes).toHaveCount(6);
     await expect(button("Add child")).toHaveCount(0);
-    await link("People").click();
+    await button("List").click();
     await expect(button("Add a relative")).toHaveCount(0);
     await link("Relationships").click();
     await choose(/Person speaking/, "Robin Oak");
@@ -184,7 +197,6 @@ test("mobile list, optional People link and private sibling", async ({
     await page.setViewportSize({ width: 390, height: 820 });
     const { button, link, name, env, viewer } = await emptyTree(page, runtime);
     await expect(button("List")).toHaveAttribute("aria-pressed", "true");
-    await link("People").click();
     await link("Add a person").click();
     await name("May");
     await page

@@ -251,16 +251,17 @@ function withFamily() {
   mount();
 }
 test("search, profile, select and exchange speakers, alias, filters", async () => {
+  vi.stubGlobal("innerWidth", 390);
   withFamily();
-  await click("People");
-  await screen.findByText("June Oak");
+  await click("Family tree");
+  await screen.findByText("Search by name or nickname");
   fill("Search by name or nickname", "jun");
   expect(screen.queryByRole("link", { name: "Robin Oak" })).toBeNull();
   await click("Clear");
   await click("Filters");
   fill("Birth year from", "2000");
   fill("Birth year to", "2008");
-  await click("June Oak");
+  fireEvent.click(screen.getAllByRole("link", { name: "June Oak" }).at(-1)!);
   await screen.findByText("Chinese zodiac");
   fireEvent.click(
     screen.getAllByRole("button", { name: "View relationship" })[1]!,
@@ -384,7 +385,7 @@ test("tree actions support new, duplicate and existing people without a second p
 test("People can include an optional link when creating a person", async () => {
   vi.stubGlobal("innerWidth", 390);
   withFamily();
-  await click("People");
+  await click("Family tree");
   await click("Add a person");
   fill("Given name(s)", "Sam");
   fill("Surname", "Elm");
@@ -411,6 +412,7 @@ test("People can include an optional link when creating a person", async () => {
 });
 
 test("a slow save does not navigate away from a directory the admin just opened", async () => {
+  vi.stubGlobal("innerWidth", 390);
   withFamily();
   await click("Add a person");
   fill("Given name(s)", "Sam");
@@ -423,8 +425,8 @@ test("a slow save does not navigate away from a directory the admin just opened"
       }),
   );
   await click("Save");
-  await click("People");
+  await click("Family tree");
   await screen.findByText("Search by name or nickname");
   await act(async () => finish(response({ id: "created", version: 1 })));
-  expect(window.location.pathname).toBe("/people");
+  expect(window.location.pathname).toBe("/tree");
 });

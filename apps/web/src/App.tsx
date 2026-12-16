@@ -27,7 +27,6 @@ import {
   UserPlus,
   PanelLeftClose,
   PanelLeftOpen,
-  Ellipsis,
   Network,
   Waypoints,
   BookOpen,
@@ -35,7 +34,6 @@ import {
   Database,
   History,
   HeartHandshake,
-  X,
 } from "lucide-react";
 import { preference, save } from "../../../packages/i18n";
 import type { Person, Session, Settings } from "../../../packages/domain";
@@ -174,7 +172,6 @@ function Family({ s }: { s: Session }) {
   });
   const [saved, mark] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const done = () => {
     void queries.invalidateQueries();
     navigate("/");
@@ -239,7 +236,6 @@ function Family({ s }: { s: Session }) {
   const navItems = [
     ["/", "home", House],
     ["/tree", "tree", Network],
-    ["/people", "people", UsersRound],
     ["/relationships", "kin", Waypoints],
     ["/memories", "memories", BookOpen],
     ...(admin ? [["/admin", "admin", Settings2] as const] : []),
@@ -254,31 +250,18 @@ function Family({ s }: { s: Session }) {
       }
     >
       <nav aria-label="Main navigation">
-        {navItems.map(([to, k, Icon], idx) => (
+        {navItems.map(([to, k, Icon]) => (
           <NavLink
             key={to}
             to={to}
             end={to === "/"}
-            className={idx >= 4 ? "nav-desktop-only" : ""}
             title={navCollapsed ? t(k) : ""}
-            onClick={() => {
-              mark(false);
-              setMoreOpen(false);
-            }}
+            onClick={() => mark(false)}
           >
             <Icon aria-hidden="true" />
             <span>{t(k)}</span>
           </NavLink>
         ))}
-        <button
-          type="button"
-          className="nav-more-btn"
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen((v) => !v)}
-        >
-          <Ellipsis aria-hidden="true" />
-          <span>{t("more")}</span>
-        </button>
         <button
           type="button"
           className="nav-collapse-btn"
@@ -293,46 +276,6 @@ function Family({ s }: { s: Session }) {
           )}
         </button>
       </nav>
-      {moreOpen && (
-        <div
-          className="mobile-sheet-backdrop"
-          onClick={() => setMoreOpen(false)}
-        >
-          <div
-            className="mobile-sheet"
-            role="dialog"
-            aria-label={t("more")}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mobile-sheet-head">
-              <strong>{t("more")}</strong>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={t("close")}
-                onClick={() => setMoreOpen(false)}
-              >
-                <X aria-hidden="true" />
-              </button>
-            </div>
-            <div className="mobile-sheet-links">
-              {navItems.slice(4).map(([to, k, Icon]) => (
-                <Link
-                  key={to}
-                  to={to}
-                  onClick={() => {
-                    mark(false);
-                    setMoreOpen(false);
-                  }}
-                >
-                  <Icon aria-hidden="true" />
-                  <span>{t(k)}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
       <div className={isTreeRoute ? "workspace workspace-tree" : "workspace"}>
         {saved && <p role="status">{t("done")}</p>}
         {pathname === "/" ? (
@@ -421,7 +364,7 @@ function Family({ s }: { s: Session }) {
                 <div className="section-head">
                   <h2>{t("familyMembers")}</h2>
                   {list && list.length > 0 && (
-                    <Link to="/people">
+                    <Link to="/tree?view=list">
                       {t("all")} · {list.length}
                     </Link>
                   )}
@@ -450,17 +393,7 @@ function Family({ s }: { s: Session }) {
             </div>
           </div>
         ) : pathname === "/people" ? (
-          <>
-            <div className="page-header">
-              <h1>{t("people")}</h1>
-              {admin && list && add}
-            </div>
-            {list ? (
-              <Explore {...explorer} />
-            ) : (
-              <p role="status">{t("loading")}</p>
-            )}
-          </>
+          <Navigate to="/tree?view=list" replace />
         ) : [
             "/memories",
             "/stories",

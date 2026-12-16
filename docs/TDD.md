@@ -884,7 +884,7 @@ resolvePair(snapshot, a, b, policy):
 
 ### 10.1 App Shell、路由与状态
 
-React SPA 路由与 PRD §6 一致。`AuthProvider` 启动先验证 `/auth/session`；状态 `checking/anonymous/authenticated/expired/error`，checking 不渲染家庭内容。`RequireRole` 只控制体验，API 仍权威。页面模块 lazy import；登录 bundle 不加载图谱、GEDCOM、ZIP 等大库。默认路径 `/` 概览、`/tree` 家谱、`/people` 列表、`/people/:id` 详情、`/relationships` 称谓查询、`/stories`/详情、`/events`、`/admin/*`。登录后 `returnTo` 只允许本站合法相对路径，拒绝 `//`、反斜线、外部 URL、控制字符和开放重定向。生产 HTML title 登录前只显示 FamilyRoots。
+React SPA 路由与 PRD §6 一致。`AuthProvider` 启动先验证 `/auth/session`；状态 `checking/anonymous/authenticated/expired/error`，checking 不渲染家庭内容。`RequireRole` 只控制体验，API 仍权威。页面模块 lazy import；登录 bundle 不加载图谱、GEDCOM、ZIP 等大库。默认路径 `/` 概览、`/tree` 家谱（支持 `Vertical` 画布与 `List` 列表模式，`/people` 自动重定向至 `/tree?view=list`）、`/people/:id` 人物详情、`/relationships` 称谓查询、`/memories`（含 `/stories`、`/events`）、`/admin/*`。登录后 `returnTo` 只允许本站合法相对路径，拒绝 `//`、反斜线、外部 URL、控制字符和开放重定向。生产 HTML title 登录前只显示 FamilyRoots。
 
 | 状态域 | 存放 | 更新规则 |
 | --- | --- | --- |
@@ -904,7 +904,7 @@ React SPA 路由与 PRD §6 一致。`AuthProvider` 启动先验证 `/auth/sessi
 
 垂直图以 focus 为起点，向祖先和后代各默认两代展开（可调整），保留配偶和近亲；按 family union 建辅助节点，父母与子女分层，ELK layered 方向 DOWN，排序稳定（明确长幼优先，未知按名称/ID仅布局，不表达年龄）。父母不完整的单亲边直接连接；多婚姻、收养、跨分支关系使用不同线型和图例；复杂交叉无法平面化时允许重复引用节点。不要强制把整个 connected component 一次渲染。断开家族从列表或搜索切换，不自动补边。
 
-人物中心图以 focus 为中心，先呈现父母、伴侣、子女、兄弟姐妹分组，按需展开。可使用同一 React Flow canvas 的分组布局或独立 radial adapter；移动端默认提供完整人物列表，可切换图谱；键盘和屏幕阅读器的结构化列表提供等价关系查询及添加入口。图谱控件：fit view、reset、zoom +/-、pan、展开折叠、切换视图、Compact/Detailed、focus selector、选择 A/B、详情 drawer。避免只用 hover；触控不要求精确拖拽，按钮可替代手势。
+垂直图（Vertical）同时融入中心人物聚焦能力：以 focus 为中心居中排布，优先呈现父母、伴侣、子女及直系兄弟姐妹，支持全角色单节点自由拖动（不透明 ID 坐标本地持久化 + 一键自动排版重置）以及 Admin 四向端口拖线连线、点击端口新建亲属和点击连线直接编辑/断开；移动端默认进入 List 模式，桌面和移动端均在固定页头一键切换 `Vertical` / `List`。图谱控件：fit view、auto-layout、zoom +/-、centre on focus、展开折叠、Compact/Detailed、focus selector、选择 A/B、详情 inspector。避免只用 hover；触控不要求精确拖拽，按钮可替代手势。
 
 ### 10.3 Layout adapter
 
@@ -913,7 +913,7 @@ interface LayoutRequest {
   taskId:string;
   graphRevision:string;
   focusId:string;
-  mode:'vertical'|'person-centred';
+  mode:'vertical'|'list';
   density:'compact'|'detailed';
   expanded:readonly string[];
   ancestorDepth:number;

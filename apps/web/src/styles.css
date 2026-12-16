@@ -970,8 +970,8 @@ body:has(.relation-dialog[open]) {
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: calc(100dvh - 88px);
-  min-height: 480px;
+  height: calc(100dvh - 152px);
+  min-height: 460px;
   background: var(--canvas-bg);
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -1010,7 +1010,7 @@ body:has(.relation-dialog[open]) {
   z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
   padding: 12px 14px 8px;
@@ -2145,24 +2145,12 @@ body:has(.relation-dialog[open]) {
   }
 }
 @media (max-width: 850px) {
-  .nav-collapse-btn,
-  .nav-desktop-only {
+  .nav-collapse-btn {
     display: none;
   }
-  .nav-more-btn {
-    display: inline-flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 5px 2px;
-    font-size: 0.77rem;
-    border: 0;
-    background: transparent;
-    flex: 1;
-    max-width: 20%;
-  }
   .tree-stage {
-    height: calc(100dvh - 150px);
-    min-height: 420px;
+    height: calc(100dvh - 210px);
+    min-height: 380px;
     border-radius: 14px;
   }
   .tree-hud-top {

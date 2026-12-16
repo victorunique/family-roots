@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import {
   ReactFlow,
   Background,
@@ -143,7 +143,6 @@ export default function Tree({
   onConnectPeople,
   onEditRelation,
   onDeleteRelation,
-  headerSlot,
   lastRelation,
 }: {
   f: { timezone: string };
@@ -159,7 +158,6 @@ export default function Tree({
     ((source: Person, target: Person, role: RelativeRole) => void) | undefined;
   onEditRelation?: ((relation: Relation) => void) | undefined;
   onDeleteRelation?: ((relation: Relation) => void) | undefined;
-  headerSlot?: ReactNode;
   lastRelation?: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -437,7 +435,6 @@ export default function Tree({
   return (
     <div className="tree-stage">
       <div className="tree-hud-top">
-        <div className="tree-hud-group">{headerSlot}</div>
         <div className="tree-hud-group tree-hud-right">
           <button
             type="button"

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useState, lazy, Suspense } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
@@ -277,7 +277,7 @@ function PersonView({ o, p }: { o: Options; p: Person }) {
                   disabled={busy}
                   onClick={async () => {
                     if (await write("people/" + p.id, {}, "DELETE", p.version))
-                      navigate("/people");
+                      navigate("/tree?view=list");
                   }}
                 >
                   {t("remove")}
@@ -347,6 +347,12 @@ function Directory({ o, editable = true }: { o: Options; editable?: boolean }) {
           >
             {t("clear")}
           </button>
+        )}
+        {admin && (
+          <Link className="primary" to="/admin/people/new">
+            <UserPlus aria-hidden="true" />
+            {t("add")}
+          </Link>
         )}
       </div>
 
@@ -678,9 +684,18 @@ function TreePage({
   printing: boolean;
 }) {
   const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const paramView = params.get("view");
   const [mode, view] = useState(() =>
-    innerWidth < 640 && !printing ? "list" : "vertical",
+    paramView === "list" || paramView === "vertical"
+      ? paramView
+      : innerWidth < 640 && !printing
+        ? "list"
+        : "vertical",
   );
+  useEffect(() => {
+    if (paramView === "list" || paramView === "vertical") view(paramView);
+  }, [paramView]);
   const [editing, edit] = useState<
     | { anchor: string; role?: RelativeRole; existing?: string; old?: Relation }
     | undefined
@@ -727,7 +742,12 @@ function TreePage({
             key={k}
             type="button"
             aria-pressed={mode === k}
-            onClick={() => view(k)}
+            onClick={() => {
+              view(k);
+              setParams(k === "list" ? { view: "list" } : {}, {
+                replace: true,
+              });
+            }}
           >
             {t(k)}
           </button>
@@ -738,12 +758,12 @@ function TreePage({
 
   return (
     <div className={mode === "list" ? "tree-list-page" : "tree-canvas-page"}>
+      <div className="tree-list-header">
+        <h1>{t("tree")}</h1>
+        <div className="tree-list-controls">{hudControls}</div>
+      </div>
       {mode === "list" ? (
         <>
-          <div className="tree-list-header">
-            <h1>{t("tree")}</h1>
-            <div className="tree-list-controls">{hudControls}</div>
-          </div>
           {admin && (
             <RelativeActions
               person={focused}
@@ -763,7 +783,6 @@ function TreePage({
               o.centre(id);
             }}
             mode={mode}
-            headerSlot={hudControls}
             onAddRelative={
               admin
                 ? (person, role) => edit({ anchor: person.id, role })
@@ -862,7 +881,6 @@ export function Explore({
     ) : (
       <PersonView key={person.id} o={o} p={person} />
     );
-  if (pathname === "/people") return <Directory o={o} />;
   if (o.s.role === "admin" && pathname === "/admin/relationships")
     return <RelationshipManager o={o} />;
   if (pathname === "/tree" || pathname === "/tree/print")

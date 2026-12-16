@@ -59,7 +59,11 @@ test("sign in, create, persist, sign out, switch role", async ({
       .selectOption("male");
     await button("Save").click();
     await expect(page.getByRole("heading", { name: "Alex Oak" })).toBeVisible();
-    await page.getByRole("link", { name: "People", exact: true }).click();
+    await expect(
+      page.getByRole("link", { name: "People", exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole("link", { name: "Family tree", exact: true }).click();
+    await button("List").click();
     await page.getByLabel("Search by name or nickname").fill("Oak Alex");
     await page.getByRole("link", { name: "Alex Oak", exact: true }).click();
     await expect(
